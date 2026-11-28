@@ -19,6 +19,7 @@
     { id: "remplir", nom: "Soirées à remplir", href: S + "remplir.html" },
     { id: "stock", nom: "Stock", href: S + "stock.html" },
     { id: "temperatures", nom: "Températures", href: S + "temperatures.html" },
+    { id: "nettoyage", nom: "Nettoyage", href: S + "nettoyage.html" },
     { id: "caisse", nom: "Caisse", href: S + "caisse.html" },
     { id: "reservations", nom: "Réservations", href: R + "index.html#gestion" },
     { id: "festa", nom: "Prix de la Festa", href: S + "festa-admin.html" },

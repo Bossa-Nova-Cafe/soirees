@@ -160,6 +160,11 @@
           <p>Relever les frigos et congélateurs, noter les mesures correctives, imprimer la feuille du mois pour le contrôle d’hygiène.</p>
           <div class="etat" id="etat-temp"></div>
         </a>
+        <a class="carte" href="nettoyage.html">
+          <h3>Nettoyage <span>→</span></h3>
+          <p>Le plan de nettoyage par zone, les tâches du jour à viser, la feuille du mois à imprimer pour le contrôle d’hygiène.</p>
+          <div class="etat" id="etat-net"></div>
+        </a>
         <a class="carte" href="../bossa-nova-reservations/index.html#gestion">
           <h3>Réservations <span>→</span></h3>
           <p>Soirées Music, Match, Brasil, Pizza a Gogo, Feijoada : créer, suivre le remplissage, confirmer par WhatsApp.</p>
@@ -511,7 +516,7 @@
       ecrireListe(liste.concat([m]).sort(), m + " ajouté à l’équipe.");
     });
 
-    let stopStock = null, stopCaisse = null, stopTemp = null;
+    let stopStock = null, stopCaisse = null, stopTemp = null, stopNet = null;
     auth.onAuthStateChanged((u) => {
       $("deconnexion").classList.toggle("cache", !u);
       $("connexion").classList.toggle("cache", !!u);
@@ -519,10 +524,11 @@
       if (stopStock) { stopStock(); stopStock = null; }
       if (stopCaisse) { stopCaisse(); stopCaisse = null; }
       if (stopTemp) { stopTemp(); stopTemp = null; }
+      if (stopNet) { stopNet(); stopNet = null; }
       if (stopEquipe) { stopEquipe(); stopEquipe = null; }
       $("section-equipe").classList.toggle("cache", !u);
       suivreAlertes(!!u);
-      if (!u) { $("etat-stock").innerHTML = ""; $("etat-caisse").innerHTML = ""; $("etat-temp").innerHTML = ""; return; }
+      if (!u) { $("etat-stock").innerHTML = ""; $("etat-caisse").innerHTML = ""; $("etat-temp").innerHTML = ""; $("etat-net").innerHTML = ""; return; }
       // Caisse : fermetures à valider et en cours
       stopCaisse = db.collection("caisse-fermetures").where("statut", "in", ["a_valider", "brouillon"]).onSnapshot((q) => {
         const f = q.docs.map((d) => d.data()), av = f.filter((x) => x.statut === "a_valider").length, ec = f.length - av;
@@ -543,6 +549,22 @@
         s1 = db.collection("frigos").onSnapshot((q) => { app = q.docs.map((x) => Object.assign({ id: x.id }, x.data())).filter((a) => a.actif !== false); rendreTemp(); }, sansRegle);
         s2 = db.collection("temperatures").where("jour", "==", jour).onSnapshot((q) => { rel = q.docs.map((x) => x.data()); rendreTemp(); }, sansRegle);
         stopTemp = () => { s1(); s2(); };
+      }
+      // Nettoyage : tâches du jour pas encore visées
+      {
+        const d = new Date(), jour = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        let taches = null, faits = null;
+        const rendreNet = () => {
+          if (!taches || !faits) return;
+          const duJour = taches.filter((t) => t.actif !== false && t.frequence === "jour");
+          if (!taches.length) { $("etat-net").innerHTML = pill("Plan à préparer", "attention"); return; }
+          const reste = duJour.filter((t) => !faits.includes(t.id)).length;
+          $("etat-net").innerHTML = reste ? pill(reste + " à faire aujourd’hui", "info") : pill("Tout est fait aujourd’hui", "ok");
+        };
+        const sansRegle = () => { $("etat-net").innerHTML = pill("Règle Firebase du nettoyage manquante", "attention"); };
+        const s1 = db.collection("nettoyage-taches").onSnapshot((q) => { taches = q.docs.map((x) => Object.assign({ id: x.id }, x.data())); rendreNet(); }, sansRegle);
+        const s2 = db.collection("nettoyages").where("jour", "==", jour).onSnapshot((q) => { faits = q.docs.map((x) => x.data().tache); rendreNet(); }, sansRegle);
+        stopNet = () => { s1(); s2(); };
       }
       moi = propre(u.email);
       stopEquipe = EQ.onSnapshot((d) => {

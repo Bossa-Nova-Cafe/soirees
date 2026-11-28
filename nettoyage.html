@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f3d2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nettoyage">
+<title>Nettoyage — Bossa Nova Café</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Autocontrôle d'hygiène : le plan de nettoyage (quoi, quand, avec quel
+     produit et à quelle dose) et le visa de la personne qui l'a fait, comme le
+     demande le guide de la branche (BPHR, chapitre 2.3.4). La feuille du mois
+     s'imprime : une ligne par tâche, une colonne par jour, les initiales dans
+     la case. */
+  :root {
+    --vert: #0f3d2e; --vert-f: #082a1f; --jaune: #f2c230;
+    --creme: #fbf6e9; --blanc: #fff; --texte: #1d1d1b; --gris: #66665f; --bord: #e2dac3;
+    --rouge: #b3261e; --rouge-f: #fde6e3; --brun: #8a5c00; --brun-f: #fdf0cc; --ok: #1e7a3e; --ok-f: #e5f3ea;
+    --bleu: #1a4f8a; --bleu-f: #eaf1fb;
+    --titre: "Anton", Impact, "Arial Narrow", sans-serif;
+    --corps: "Poppins", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font-family: var(--corps); background: var(--creme); color: var(--texte); font-size: 15px; line-height: 1.45; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .cache { display: none !important; }
+  header.tete { background: var(--vert); color: var(--creme); }
+  .in { max-width: 900px; margin: 0 auto; padding: 18px max(16px, env(safe-area-inset-right, 0px)) 18px max(16px, env(safe-area-inset-left, 0px)); }
+  .tete .in { display: flex; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; align-items: flex-end; padding-bottom: 0; }
+  .marque { font-size: 12px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--jaune); }
+  h1 { font-family: var(--titre); font-weight: 400; font-size: 34px; text-transform: uppercase; letter-spacing: .5px; margin: 2px 0 0; line-height: 1.05; }
+  .compte { font-size: 13px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .compte button { background: none; border: 0; color: var(--creme); text-decoration: underline; padding: 0; }
+  .onglets { display: flex; gap: 4px; width: 100%; margin-top: 10px; }
+  .onglet { background: none; border: 0; color: #b7cbbf; padding: 9px 14px 11px; border-bottom: 3px solid transparent; font-weight: 600; }
+  .onglet[aria-selected="true"] { color: var(--creme); border-bottom-color: var(--jaune); }
+  .info { padding: 12px 14px; border-radius: 12px; background: #fff6d6; color: #5c4400; font-size: 13.5px; margin-bottom: 14px; }
+  .info.erreur { background: var(--rouge-f); color: var(--rouge); }
+  .info pre { white-space: pre-wrap; background: #fff; padding: 8px; border-radius: 8px; font-size: 12px; color: var(--texte); }
+  .resume { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .pill { display: inline-flex; align-items: center; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: #efe9da; color: var(--gris); }
+  .pill.ok { background: var(--ok-f); color: var(--ok); }
+  .pill.mauvais { background: var(--rouge-f); color: var(--rouge); }
+  .pill.attente { background: var(--brun-f); color: var(--brun); }
+  .btn { border: 0; border-radius: 10px; padding: 10px 15px; font-weight: 600; font-size: 14px; background: var(--vert); color: var(--creme); white-space: nowrap; }
+  .btn.jaune { background: var(--jaune); color: var(--vert); }
+  .btn.ghost { background: var(--blanc); border: 1.5px solid var(--bord); color: var(--texte); }
+  .btn.danger { background: var(--blanc); border: 1.5px solid var(--rouge-f); color: var(--rouge); }
+  .btn.petit { padding: 6px 10px; font-size: 13px; }
+  .vide { padding: 22px; text-align: center; color: var(--gris); background: var(--blanc); border: 1px dashed var(--bord); border-radius: 14px; }
+  .barre { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 14px; }
+  label.f { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--gris); }
+  .champ { width: 100%; padding: 11px 12px; border: 1.5px solid var(--bord); border-radius: 10px; background: var(--blanc); font-size: 16px; }
+  .visa { display: flex; gap: 10px; align-items: end; background: var(--blanc); border: 1px solid var(--bord); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
+  .visa label { flex: 1; }
+  .visa.manque { border-color: var(--rouge); background: var(--rouge-f); }
+  h2.periode { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--gris); margin: 18px 0 8px; }
+  .zone { background: var(--blanc); border: 1px solid var(--bord); border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
+  .zone h3 { margin: 0; padding: 10px 14px; font-size: 15px; color: var(--vert); background: #f4efe1; display: flex; justify-content: space-between; }
+  .zone h3 small { color: var(--gris); font-weight: 500; }
+  .tache { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 14px; border-top: 1px solid #f0e9d8; }
+  .tache:first-of-type { border-top: 0; }
+  .tache b { font-weight: 600; }
+  .tache small { display: block; color: var(--gris); font-size: 12.5px; }
+  .tache.fait { background: var(--ok-f); }
+  .tache.fait b { color: var(--ok); }
+  .gestes { display: flex; gap: 6px; align-items: center; }
+  .coche { background: var(--ok); color: #fff; border-radius: 999px; padding: 5px 11px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .tag { white-space: nowrap; display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--bleu-f); color: var(--bleu); margin-left: 4px; }
+  .tag.des { background: #f1e6fb; color: #6b2fa0; }
+  table { width: 100%; border-collapse: collapse; background: var(--blanc); border-radius: 12px; overflow: hidden; font-size: 14px; }
+  th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid #eee6d3; vertical-align: top; }
+  th { background: #f4efe1; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--gris); }
+  .connexion { max-width: 420px; margin: 40px auto; background: var(--blanc); border: 1px solid var(--bord); border-radius: 14px; padding: 22px; display: grid; gap: 12px; }
+  .connexion h2 { font-family: var(--titre); font-weight: 400; font-size: 22px; text-transform: uppercase; color: var(--vert); margin: 0; }
+  .connexion p { margin: 0; color: var(--gris); font-size: 13.5px; }
+  .erreur-txt { color: var(--rouge); font-size: 13.5px; margin: 0; }
+  dialog { border: 0; border-radius: 18px; padding: 20px; width: min(480px, calc(100% - 24px)); }
+  dialog::backdrop { background: rgba(8, 42, 31, .55); }
+  dialog h3 { margin: 0 0 4px; font-size: 19px; color: var(--vert); }
+  dialog form { display: grid; gap: 12px; }
+  .sous { margin: 0; color: var(--gris); font-size: 13.5px; }
+  .actions { display: flex; gap: 9px; justify-content: flex-end; flex-wrap: wrap; }
+  .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .case { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 500; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--vert); color: var(--creme); padding: 9px 10px 9px 18px; border-radius: 999px; font-size: 14px; font-weight: 600; z-index: 60; max-width: calc(100% - 28px); display: flex; gap: 12px; align-items: center; }
+  .toast button { background: var(--jaune); color: var(--vert); border: 0; border-radius: 999px; padding: 5px 12px; font-weight: 700; }
+
+  #feuille { display: none; }
+  @media print {
+    body { background: #fff; font-size: 10px; }
+    body > *:not(#feuille) { display: none !important; }
+    #feuille { display: block !important; }
+    #feuille h2 { font-size: 15px; margin: 0 0 2px; }
+    #feuille p { margin: 0 0 6px; }
+    #feuille table { border-radius: 0; }
+    #feuille th { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #feuille .mois { font-size: 8px; table-layout: fixed; }
+    #feuille .mois th, #feuille .mois td { padding: 2px 1px; border: 1px solid #bbb; text-align: center; text-transform: none; letter-spacing: 0; color: #000; font-size: 8px; overflow: hidden; white-space: nowrap; }
+    #feuille .mois td.t, #feuille .mois th.t { text-align: left; padding-left: 4px; width: 62mm; white-space: normal; }
+    #feuille .mois td.f, #feuille .mois th.f { width: 6mm; }
+    #feuille .mois tr.z td { background: #f2f2f2 !important; font-weight: 700; text-align: left; padding-left: 4px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #feuille .mois .we { background: #f7f7f7 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #feuille .plan { font-size: 9px; }
+    #feuille .plan th, #feuille .plan td { padding: 3px 5px; border: 1px solid #bbb; text-transform: none; letter-spacing: 0; color: #000; font-size: 9px; }
+    #feuille .saut { page-break-before: always; }
+    #feuille .leg { font-size: 8.5px; margin-top: 4px; }
+    #feuille .signature { margin-top: 14px; display: flex; gap: 40px; }
+    @page { size: A4 landscape; margin: 8mm; }
+  }
+</style>
+</head>
+<body>
+<script src="nav-admin.js" data-page="nettoyage"></script>
+<header class="tete">
+  <div class="in">
+    <div><div class="marque">Bossa Nova Café · Autocontrôle</div><h1>Nettoyage</h1></div>
+    <div class="compte"><span id="qui">…</span><button type="button" id="deconnexion" class="cache">Déconnexion</button></div>
+    <nav class="onglets cache" id="onglets" role="tablist">
+      <button class="onglet" role="tab" data-onglet="afaire" aria-selected="true">À faire</button>
+      <button class="onglet" role="tab" data-onglet="historique" aria-selected="false">Historique</button>
+      <button class="onglet" role="tab" data-onglet="plan" aria-selected="false">Plan</button>
+    </nav>
+  </div>
+</header>
+
+<section class="connexion cache" id="ecran-connexion">
+  <h2>Connexion</h2>
+  <p>Réservé à l’équipe du Bossa Nova. Même compte que les réservations et l’administration.</p>
+  <label class="f">E-mail<input class="champ" type="email" id="login-email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email"></label>
+  <label class="f">Mot de passe<input class="champ" type="password" id="login-mdp" autocomplete="current-password"></label>
+  <p class="erreur-txt" id="login-msg"></p>
+  <button class="btn" type="button" id="login-btn">Se connecter</button>
+</section>
+
+<main id="ecran-app" class="cache">
+  <div class="in">
+    <div id="etat"></div>
+
+    <section data-section="afaire">
+      <div class="visa" id="visa-bloc">
+        <label class="f">Ton prénom (c’est ton visa)<input class="champ" id="visa-nom" autocomplete="given-name" autocapitalize="words" placeholder="Prénom"></label>
+      </div>
+      <div class="resume" id="resume"></div>
+      <div id="listes"></div>
+    </section>
+
+    <section data-section="historique" class="cache">
+      <div class="barre">
+        <label class="f">Mois<input class="champ" type="month" id="h-mois"></label>
+        <label class="f">Zone<select class="champ" id="h-zone"></select></label>
+        <button class="btn" type="button" id="h-imprimer">Imprimer la feuille du mois</button>
+        <button class="btn ghost" type="button" id="h-csv">Télécharger (Excel)</button>
+      </div>
+      <div class="resume" id="h-resume"></div>
+      <div id="h-liste"></div>
+    </section>
+
+    <section data-section="plan" class="cache">
+      <p class="sous" style="margin-bottom:12px">Le plan de nettoyage du café : pour chaque zone, ce qu’il faut nettoyer, à quelle fréquence, avec quel produit et à quelle dose. Indique les produits que tu utilises vraiment et la dose écrite sur l’étiquette.</p>
+      <div id="plan-liste"></div>
+      <div class="actions" style="justify-content:flex-start;margin-top:12px">
+        <button class="btn jaune" type="button" id="ajouter-tache">+ Ajouter une tâche</button>
+        <button class="btn ghost" type="button" id="imprimer-plan">Imprimer le plan</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<dialog id="d-fait">
+  <form method="dialog" id="f-fait" novalidate>
+    <h3 id="x-titre">Nettoyage</h3>
+    <p class="sous" id="x-detail"></p>
+    <label class="f">Fait par (prénom)<input class="champ" id="x-nom" autocomplete="given-name" autocapitalize="words"></label>
+    <label class="f">Date et heure<input class="champ" type="datetime-local" id="x-quand"></label>
+    <p class="sous" id="x-note">C’est l’heure actuelle. Corrige-la si le nettoyage a été fait plus tôt.</p>
+    <label class="f">Remarque (facultatif)<input class="champ" id="x-remarque" placeholder="Ex. produit manquant, joint du frigo abîmé" autocomplete="off"></label>
+    <p class="erreur-txt" id="x-msg"></p>
+    <div class="actions"><button type="button" class="btn ghost" id="x-annuler">Annuler</button><button type="submit" class="btn">Enregistrer</button></div>
+  </form>
+</dialog>
+
+<dialog id="d-tache">
+  <form method="dialog" id="f-tache" novalidate>
+    <h3 id="t-titre">Tâche</h3>
+    <label class="f">Zone<input class="champ" id="t-zone" list="zones" placeholder="Cuisine, Bar, Salle, Toilettes…" autocomplete="off"></label>
+    <datalist id="zones"></datalist>
+    <label class="f">À nettoyer<input class="champ" id="t-nom" placeholder="Plans de travail, sol, machine à café…" autocomplete="off"></label>
+    <label class="f">Fréquence<select class="champ" id="t-freq"><option value="jour">Chaque jour</option><option value="semaine">Chaque semaine</option><option value="mois">Chaque mois</option></select></label>
+    <div class="deux">
+      <label class="f">Produit<input class="champ" id="t-produit" autocomplete="off"></label>
+      <label class="f">Dose<input class="champ" id="t-dose" placeholder="Ex. 2 %, 20 ml / 1 l" autocomplete="off"></label>
+    </div>
+    <label class="f">Ustensiles<input class="champ" id="t-outils" placeholder="Lavette bleue, brosse, raclette…" autocomplete="off"></label>
+    <label class="f">Protection (si nécessaire)<input class="champ" id="t-epi" placeholder="Gants, lunettes…" autocomplete="off"></label>
+    <label class="case"><input type="checkbox" id="t-des"> Avec désinfection</label>
+    <p class="erreur-txt" id="t-msg"></p>
+    <div class="actions"><button type="button" class="btn danger cache" id="t-retirer">Retirer</button><button type="button" class="btn ghost" id="t-annuler">Annuler</button><button type="submit" class="btn">Enregistrer</button></div>
+  </form>
+</dialog>
+
+<div id="feuille"></div>
+<div id="toast" class="toast cache" role="status" aria-live="polite"><span id="toast-txt"></span><button type="button" id="toast-btn" class="cache">Annuler</button></div>
+
+<script src="firebase-config.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const pad = (n) => String(n).padStart(2, "0");
+  const maintenant = () => window.JOURNIA_MAINTENANT ? new Date(window.JOURNIA_MAINTENANT) : new Date();
+  const enLocal = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const iso = (d) => enLocal(d).slice(0, 10);
+  const aujourdhui = () => iso(maintenant());
+  const dateDe = (j) => new Date(j + "T12:00");
+  const lundiDe = (j) => { const d = dateDe(j); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); };
+  const jourLong = (j) => new Intl.DateTimeFormat("fr-CH", { weekday: "short", day: "numeric", month: "short" }).format(dateDe(j.slice(0, 10)));
+  const heure = (q) => q.slice(11, 16);
+  const coll = (a, b) => String(a).localeCompare(String(b), "fr");
+
+  // Le compte de la tablette est partagé : le prénom fait le visa ; même mémoire que la page Températures.
+  const CLE_NOM = "bossa-temp-nom";
+  const nomRetenu = () => { try { return localStorage.getItem(CLE_NOM) || ""; } catch (e) { return ""; } };
+  const retenirNom = (n) => { try { localStorage.setItem(CLE_NOM, n); } catch (e) { /* navigation privée */ } };
+  const propreNom = (s) => String(s || "").trim().replace(/\s+/g, " ");
+
+  const FREQ = { jour: "Chaque jour", semaine: "Chaque semaine", mois: "Chaque mois" };
+  const FREQ_COURT = { jour: "J", semaine: "S", mois: "M" };
+  const ORDRE_FREQ = { jour: 1, semaine: 2, mois: 3 };
+  // La période en cours d'une tâche : le jour, la semaine (du lundi) ou le mois.
+  const periode = (freq, jour) => freq === "semaine" ? lundiDe(jour) : freq === "mois" ? jour.slice(0, 7) : jour;
+
+  // Plan de départ pour un café-bar avec cuisine. Produits et doses à remplacer par ceux de la maison.
+  const D = "Détergent", DS = "Désinfectant alimentaire", ET = "selon l’étiquette";
+  const PLAN_PROPOSE = [
+    ["Cuisine", "Plans de travail", "jour", D + " puis " + DS, ET, "Lavette propre", "", true],
+    ["Cuisine", "Planches à découper, couteaux, petits ustensiles", "jour", "Lave-vaisselle", "", "", "", true],
+    ["Cuisine", "Four à pizza, plaques et fourneaux", "jour", "Dégraissant", ET, "Brosse, raclette", "Gants", false],
+    ["Cuisine", "Trancheuse et robots", "jour", D + " puis " + DS, ET, "Lavette propre", "Gants anti-coupure", true],
+    ["Cuisine", "Évier et robinetterie", "jour", D, ET, "Éponge", "", false],
+    ["Cuisine", "Sol", "jour", D + " sols", ET, "Balai, serpillière", "", false],
+    ["Cuisine", "Poubelles : vider, nettoyer le couvercle", "jour", D, ET, "", "Gants", false],
+    ["Cuisine", "Lave-vaisselle : vider, nettoyer les filtres", "jour", "", "", "Brosse", "", false],
+    ["Cuisine", "Frigos : intérieur, grilles et joints", "semaine", D + " puis " + DS, ET, "Lavette propre", "", true],
+    ["Cuisine", "Hotte : filtres", "semaine", "Dégraissant", ET, "Bac de trempage", "Gants", false],
+    ["Cuisine", "Poubelles : bacs complets", "semaine", D + " puis " + DS, ET, "Brosse", "Gants", true],
+    ["Cuisine", "Congélateurs : contrôler le givre, dégivrer si besoin", "mois", D, ET, "", "", false],
+    ["Cuisine", "Murs, carrelage, portes et poignées", "mois", D, ET, "Éponge", "", false],
+    ["Bar", "Comptoir et plan de travail", "jour", D + " puis " + DS, ET, "Lavette propre", "", true],
+    ["Bar", "Machine à café : buse vapeur, groupes, bacs", "jour", "Pastilles de nettoyage", "1 pastille", "Brosse à groupe", "", false],
+    ["Bar", "Tireuse : becs et grille", "jour", "Eau chaude", "", "Brosse à becs", "", false],
+    ["Bar", "Vitrine croissants", "jour", D, ET, "Lavette propre", "", false],
+    ["Bar", "Frigos du bar : intérieur et joints", "semaine", D + " puis " + DS, ET, "Lavette propre", "", true],
+    ["Bar", "Tireuse : nettoyage des conduites", "semaine", "Produit pour conduites", ET, "Kit de rinçage", "Gants, lunettes", false],
+    ["Bar", "Machine à glaçons", "mois", "Détartrant puis " + DS, ET, "", "Gants", true],
+    ["Salle", "Tables, chaises et menus", "jour", D, ET, "Lavette propre", "", false],
+    ["Salle", "Sol", "jour", D + " sols", ET, "Balai, serpillière", "", false],
+    ["Toilettes", "WC, lavabos, miroirs, poignées", "jour", "Nettoyant sanitaire", ET, "Lavettes réservées aux toilettes", "Gants", true],
+    ["Toilettes", "Savon, papier, poubelle", "jour", "", "", "", "", false],
+    ["Toilettes", "Sol", "jour", D + " sols", ET, "Serpillière réservée aux toilettes", "", false],
+    ["Réserve", "Étagères et sol", "semaine", D, ET, "Balai, lavette", "", false],
+    ["Réserve", "Contrôle des nuisibles (traces, pièges)", "mois", "", "", "Lampe", "", false],
+    ["Vestiaire", "Vestiaire et espace du personnel", "semaine", D, ET, "Lavette", "", false]
+  ];
+
+  const REGLE = `    // Nettoyage (autocontrôle d'hygiène) : l'équipe vise ; seul un manager change le plan ou supprime.
+    // Celui qui vient de cocher peut annuler pendant dix minutes.
+    match /nettoyage-taches/{id} {
+      allow read: if admin();
+      allow write: if manager();
+    }
+    match /nettoyages/{id} {
+      allow read: if admin();
+      allow create: if admin()
+        && request.resource.data.tache is string
+        && request.resource.data.nom is string && request.resource.data.nom.size() >= 2
+        && request.resource.data.quand is string
+        && request.resource.data.quand.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}')
+        && request.resource.data.jour == request.resource.data.quand.split('T')[0]
+        && request.resource.data.par == request.auth.token.email.lower();
+      allow update: if manager();
+      allow delete: if manager()
+        || (admin() && resource.data.par == request.auth.token.email.lower()
+            && request.time < resource.data.saisiLe + duration.value(10, 'm'));
+    }`;
+
+  const E = { taches: [], faits: [], historique: [], moi: "", manager: true };
+  let db = null, FB = null;
+
+  // ---------- Toast avec « Annuler » ----------
+  let annulerAction = null;
+  function toast(t, annuler) {
+    $("toast-txt").textContent = t; $("toast").classList.remove("cache");
+    annulerAction = annuler || null; $("toast-btn").classList.toggle("cache", !annuler);
+    clearTimeout(toast.t); toast.t = setTimeout(() => { $("toast").classList.add("cache"); annulerAction = null; }, annuler ? 7000 : 3000);
+  }
+  $("toast-btn").addEventListener("click", async () => { const a = annulerAction; annulerAction = null; $("toast").classList.add("cache"); if (a) await a(); });
+
+  // ---------- À faire ----------
+  const actives = () => E.taches.filter((t) => t.actif !== false);
+  const faitsPeriode = (t) => { const p = periode(t.frequence, aujourdhui()); return E.faits.filter((f) => f.tache === t.id && periode(t.frequence, f.jour) === p && f.jour <= aujourdhui()).sort((a, b) => b.quand.localeCompare(a.quand)); };
+  const dernier = (t) => E.faits.filter((f) => f.tache === t.id).sort((a, b) => b.quand.localeCompare(a.quand))[0] || null;
+  const detail = (t) => [t.produit, t.dose].filter(Boolean).join(" · ") + (t.outils ? (t.produit || t.dose ? " · " : "") + t.outils : "");
+
+  function rendreAFaire() {
+    const nom = propreNom($("visa-nom").value);
+    $("visa-bloc").classList.toggle("manque", nom.length < 2);
+    const l = actives();
+    if (!l.length) {
+      $("resume").innerHTML = "";
+      $("listes").innerHTML = `<div class="vide">Le plan de nettoyage est vide.<br>${E.manager ? `<button class="btn jaune" type="button" id="charger-plan" style="margin-top:10px">Charger le plan proposé (${PLAN_PROPOSE.length} tâches)</button><br><small>Tu pourras ensuite modifier, ajouter ou retirer chaque tâche dans l’onglet Plan.</small>` : "Demande à un manager de préparer le plan."}</div>`;
+      return;
+    }
+    const groupes = [["jour", "Aujourd’hui"], ["semaine", "Cette semaine"], ["mois", "Ce mois-ci"]];
+    let html = "", pills = "";
+    for (const [freq, titre] of groupes) {
+      const ts = l.filter((t) => t.frequence === freq);
+      if (!ts.length) continue;
+      const reste = ts.filter((t) => !faitsPeriode(t).length).length;
+      pills += `<span class="pill ${reste ? "attente" : "ok"}">${titre} : ${reste ? reste + " à faire" : "tout est fait"}</span>`;
+      html += `<h2 class="periode">${titre} · ${ts.length - reste}/${ts.length}</h2>`;
+      const zones = [...new Set(ts.map((t) => t.zone))].sort(coll);
+      html += zones.map((z) => {
+        const tz = ts.filter((t) => t.zone === z).sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0) || coll(a.nom, b.nom));
+        const n = tz.filter((t) => faitsPeriode(t).length).length;
+        return `<div class="zone"><h3>${esc(z)} <small>${n}/${tz.length}</small></h3>` + tz.map((t) => {
+          const f = faitsPeriode(t)[0], d = dernier(t);
+          const quand = f ? (t.frequence === "jour" ? heure(f.quand) : `${jourLong(f.quand)} ${heure(f.quand)}`) : "";
+          return `<div class="tache ${f ? "fait" : ""}"><span><b>${esc(t.nom)}</b>${t.desinfection ? '<span class="tag des">désinfection</span>' : ""}
+            <small>${esc(detail(t))}${!f && d && t.frequence !== "jour" ? ` · dernier : ${esc(jourLong(d.quand))}` : ""}</small></span>
+            <span class="gestes">${f ? `<span class="coche">✓ ${esc(f.nom)} ${quand}</span>` : `<button class="btn petit" type="button" data-fait="${esc(t.id)}">Fait</button>`}
+            <button class="btn ghost petit" type="button" data-details="${esc(t.id)}" aria-label="Autre heure ou remarque">⋯</button></span></div>`;
+        }).join("") + `</div>`;
+      }).join("");
+    }
+    $("resume").innerHTML = pills;
+    $("listes").innerHTML = html;
+  }
+  $("visa-nom").value = nomRetenu();
+  $("visa-nom").addEventListener("input", () => { const n = propreNom($("visa-nom").value); if (n.length >= 2) retenirNom(n); $("visa-bloc").classList.toggle("manque", n.length < 2); });
+
+  async function enregistrer(t, nom, quand, remarque) {
+    const manuel = Math.abs(new Date(quand) - maintenant()) > 10 * 60000;
+    const ref = await db.collection("nettoyages").add({ tache: t.id, tacheNom: t.nom, zone: t.zone, frequence: t.frequence, desinfection: !!t.desinfection,
+      nom, quand, jour: quand.slice(0, 10), manuel, remarque: remarque || "", par: E.moi, saisiLe: FB.firestore.FieldValue.serverTimestamp() });
+    retenirNom(nom);
+    toast(`${t.nom} : fait`, async () => {
+      try { await db.collection("nettoyages").doc(ref.id).delete(); toast("Annulé."); } catch (e) { toast("Trop tard pour annuler : demande à un manager."); }
+    });
+  }
+  $("listes").addEventListener("click", async (ev) => {
+    if (ev.target.closest("#charger-plan")) { chargerPlanPropose(); return; }
+    const b = ev.target.closest("[data-fait]"), x = ev.target.closest("[data-details]");
+    if (x) { ouvrirFait(E.taches.find((t) => t.id === x.dataset.details)); return; }
+    if (!b) return;
+    const t = E.taches.find((y) => y.id === b.dataset.fait); if (!t) return;
+    const nom = propreNom($("visa-nom").value);
+    if (nom.length < 2) { $("visa-nom").focus(); toast("Indique d’abord ton prénom, en haut : c’est ton visa."); return; }
+    b.disabled = true;
+    try { await enregistrer(t, nom, enLocal(maintenant()), ""); } catch (e) { b.disabled = false; erreurEcriture(e); }
+  });
+
+  let enCours = null;
+  function ouvrirFait(t) {
+    if (!t) return; enCours = t;
+    $("x-titre").textContent = t.nom;
+    $("x-detail").textContent = `${t.zone} · ${FREQ[t.frequence]}${detail(t) ? " · " + detail(t) : ""}`;
+    $("x-nom").value = propreNom($("visa-nom").value) || nomRetenu();
+    $("x-quand").value = enLocal(maintenant()); $("x-quand").max = enLocal(maintenant());
+    $("x-remarque").value = ""; $("x-msg").textContent = "";
+    majNote(); $("d-fait").showModal();
+  }
+  function majNote() {
+    const ecart = Math.abs(new Date($("x-quand").value) - maintenant()) / 60000;
+    $("x-note").textContent = ecart > 10 ? "Saisi après coup : ce sera marqué « saisi plus tard »." : "C’est l’heure actuelle. Corrige-la si le nettoyage a été fait plus tôt.";
+  }
+  $("x-quand").addEventListener("input", majNote);
+  $("x-annuler").addEventListener("click", () => $("d-fait").close());
+  $("f-fait").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const nom = propreNom($("x-nom").value), quand = $("x-quand").value;
+    if (nom.length < 2) { $("x-msg").textContent = "Indique le prénom de la personne qui a nettoyé."; return; }
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(quand)) { $("x-msg").textContent = "Indique la date et l’heure."; return; }
+    if (new Date(quand) - maintenant() > 5 * 60000) { $("x-msg").textContent = "La date et l’heure ne peuvent pas être dans le futur."; return; }
+    try { await enregistrer(enCours, nom, quand, $("x-remarque").value.trim()); $("d-fait").close(); } catch (e) { erreurEcriture(e, $("x-msg")); }
+  });
+
+  // ---------- Historique ----------
+  const lignesHistorique = () => { const z = $("h-zone").value; return E.historique.filter((f) => !z || f.zone === z).sort((a, b) => a.quand.localeCompare(b.quand) || coll(a.zone, b.zone)); };
+  function rendreHistorique() {
+    const zones = [...new Set(E.taches.map((t) => t.zone).concat(E.historique.map((f) => f.zone)))].sort(coll);
+    const z = $("h-zone").value;
+    $("h-zone").innerHTML = `<option value="">Toutes les zones</option>` + zones.map((x) => `<option ${x === z ? "selected" : ""}>${esc(x)}</option>`).join("");
+    const l = lignesHistorique(), tard = l.filter((f) => f.manuel).length;
+    $("h-resume").innerHTML = `<span class="pill">${l.length} nettoyage${l.length > 1 ? "s" : ""} visé${l.length > 1 ? "s" : ""}</span>` + (tard ? `<span class="pill">${tard} saisi${tard > 1 ? "s" : ""} plus tard</span>` : "");
+    $("h-liste").innerHTML = l.length ? `<table><thead><tr><th>Date</th><th>Heure</th><th>Zone</th><th>Tâche</th><th>Visa</th><th>Remarque</th>${E.manager ? "<th></th>" : ""}</tr></thead><tbody>`
+      + l.map((f) => `<tr><td>${esc(jourLong(f.quand))}</td><td>${heure(f.quand)}${f.manuel ? '<span class="tag">saisi plus tard</span>' : ""}</td><td>${esc(f.zone)}</td><td>${esc(f.tacheNom)}</td><td>${esc(f.nom)}</td><td>${esc(f.remarque || "")}</td>
+        ${E.manager ? `<td><button class="btn ghost petit" type="button" data-supprimer="${esc(f.id)}">Supprimer</button></td>` : ""}</tr>`).join("") + `</tbody></table>`
+      : `<div class="vide">Aucun nettoyage visé pour ce mois.</div>`;
+  }
+  $("h-liste").addEventListener("click", async (ev) => {
+    const b = ev.target.closest("[data-supprimer]"); if (!b) return;
+    const f = E.historique.find((x) => x.id === b.dataset.supprimer); if (!f) return;
+    if (!confirm(`Supprimer « ${f.tacheNom} », ${jourLong(f.quand)} ${heure(f.quand)}, visé par ${f.nom} ? À faire seulement pour une erreur de saisie.`)) return;
+    try { await db.collection("nettoyages").doc(f.id).delete(); toast("Supprimé."); } catch (e) { erreurEcriture(e); }
+  });
+  let arretHistorique = null;
+  function chargerHistorique() {
+    const m = $("h-mois").value || aujourdhui().slice(0, 7);
+    if (arretHistorique) arretHistorique();
+    arretHistorique = db.collection("nettoyages").where("jour", ">=", m + "-01").where("jour", "<=", m + "-31").orderBy("jour")
+      .onSnapshot((q) => { E.historique = q.docs.map((d) => Object.assign({ id: d.id }, d.data())); rendreHistorique(); }, refus);
+  }
+  $("h-mois").addEventListener("change", chargerHistorique);
+  $("h-zone").addEventListener("change", rendreHistorique);
+  $("h-csv").addEventListener("click", () => {
+    const cel = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`;
+    const csv = ["Date;Heure;Zone;Tâche;Fréquence;Désinfection;Visa;Remarque;Saisi plus tard;Compte"]
+      .concat(lignesHistorique().map((f) => [f.jour, heure(f.quand), f.zone, f.tacheNom, FREQ[f.frequence] || "", f.desinfection ? "oui" : "non", f.nom, f.remarque || "", f.manuel ? "oui" : "non", f.par || ""].map(cel).join(";"))).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `nettoyage-${$("h-mois").value || aujourdhui().slice(0, 7)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+
+  // Initiales : trois lettres du prénom, ou le prénom entier s'il y a un doublon.
+  function initiales(noms) {
+    const m = new Map(), trois = (n) => n.slice(0, 3);
+    noms.forEach((n) => m.set(n, noms.some((x) => x !== n && trois(x).toLowerCase() === trois(n).toLowerCase()) ? n : trois(n)));
+    return m;
+  }
+  function planHtml(taches) {
+    const l = taches.slice().sort((a, b) => coll(a.zone, b.zone) || ORDRE_FREQ[a.frequence] - ORDRE_FREQ[b.frequence] || coll(a.nom, b.nom));
+    return `<table class="plan"><thead><tr><th>Zone</th><th>À nettoyer</th><th>Fréquence</th><th>Produit</th><th>Dose</th><th>Ustensiles</th><th>Protection</th><th>Désinf.</th></tr></thead><tbody>`
+      + l.map((t) => `<tr><td>${esc(t.zone)}</td><td>${esc(t.nom)}</td><td>${FREQ[t.frequence]}</td><td>${esc(t.produit || "")}</td><td>${esc(t.dose || "")}</td><td>${esc(t.outils || "")}</td><td>${esc(t.epi || "")}</td><td>${t.desinfection ? "oui" : ""}</td></tr>`).join("") + `</tbody></table>`;
+  }
+  const signature = `<div class="signature"><span>Responsable de l’autocontrôle : ____________________</span><span>Date et signature : ____________________</span></div>`;
+  function feuilleDuMois(m) {
+    const [an, mo] = m.split("-").map(Number), nbJ = new Date(an, mo, 0).getDate();
+    const mois = new Intl.DateTimeFormat("fr-CH", { month: "long", year: "numeric" }).format(new Date(m + "-15T12:00"));
+    const z = $("h-zone").value, l = lignesHistorique();
+    // Les tâches du plan, plus celles retirées depuis mais visées ce mois-là
+    const taches = new Map();
+    E.taches.filter((t) => t.actif !== false && (!z || t.zone === z)).forEach((t) => taches.set(t.id, t));
+    l.forEach((f) => { if (!taches.has(f.tache)) taches.set(f.tache, { id: f.tache, nom: f.tacheNom, zone: f.zone, frequence: f.frequence || "jour" }); });
+    const T = [...taches.values()].sort((a, b) => coll(a.zone, b.zone) || ORDRE_FREQ[a.frequence] - ORDRE_FREQ[b.frequence] || coll(a.nom, b.nom));
+    const ini = initiales([...new Set(l.map((f) => f.nom))].sort(coll));
+    const jours = Array.from({ length: nbJ }, (_, i) => `${m}-${pad(i + 1)}`);
+    const we = (j) => [0, 6].includes(dateDe(j).getDay());
+    let zone = null, corps = "";
+    for (const t of T) {
+      if (t.zone !== zone) { zone = t.zone; corps += `<tr class="z"><td colspan="${nbJ + 2}">${esc(zone)}</td></tr>`; }
+      corps += `<tr><td class="t">${esc(t.nom)}</td><td class="f">${FREQ_COURT[t.frequence] || ""}</td>` + jours.map((j) => {
+        const fs = l.filter((f) => f.tache === t.id && f.jour === j);
+        return `<td class="${we(j) ? "we" : ""}">${fs.map((f) => esc(ini.get(f.nom)) + (f.manuel ? "*" : "")).join(" ")}</td>`;
+      }).join("") + `</tr>`;
+    }
+    const legende = [...ini.entries()].filter(([n, i]) => n !== i).map(([n, i]) => `${esc(i)} = ${esc(n)}`).join(" · ");
+    const remarques = l.filter((f) => f.remarque);
+    return `<h2>Bossa Nova Café — Plan de nettoyage, ${esc(mois)}${z ? " · " + esc(z) : ""}</h2>
+      <p>Place de la Gare 3, 1800 Vevey · Dans chaque case, les initiales de la personne qui a nettoyé · J = chaque jour, S = chaque semaine, M = chaque mois · ${l.length} nettoyage${l.length > 1 ? "s" : ""} visé${l.length > 1 ? "s" : ""}.</p>
+      <table class="mois"><thead><tr><th class="t">À nettoyer</th><th class="f"></th>${jours.map((j) => `<th class="${we(j) ? "we" : ""}">${Number(j.slice(8))}</th>`).join("")}</tr></thead><tbody>${corps || `<tr><td colspan="${nbJ + 2}">Aucune tâche.</td></tr>`}</tbody></table>
+      <p class="leg">${legende ? "Visas : " + legende + " · " : ""}* saisi après coup.</p>`
+      + (remarques.length ? `<p class="leg"><b>Remarques :</b> ${remarques.map((f) => `${esc(jourLong(f.quand))}, ${esc(f.tacheNom)} : ${esc(f.remarque)} (${esc(f.nom)})`).join(" · ")}</p>` : "")
+      + signature
+      + `<div class="saut"><h2>Plan de nettoyage — produits et doses</h2>${planHtml(E.taches.filter((t) => t.actif !== false && (!z || t.zone === z)))}${signature}</div>`;
+  }
+  $("h-imprimer").addEventListener("click", () => { $("feuille").innerHTML = feuilleDuMois($("h-mois").value || aujourdhui().slice(0, 7)); window.print(); });
+  $("imprimer-plan").addEventListener("click", () => { $("feuille").innerHTML = `<h2>Bossa Nova Café — Plan de nettoyage</h2><p>Place de la Gare 3, 1800 Vevey</p>${planHtml(actives())}${signature}`; window.print(); });
+
+  // ---------- Plan ----------
+  function rendrePlan() {
+    $("ajouter-tache").classList.toggle("cache", !E.manager);
+    $("zones").innerHTML = [...new Set(E.taches.map((t) => t.zone))].sort(coll).map((z) => `<option value="${esc(z)}">`).join("");
+    if (!E.taches.length) { $("plan-liste").innerHTML = `<div class="vide">Aucune tâche.${E.manager ? ` <button class="btn jaune petit" type="button" id="charger-plan2">Charger le plan proposé</button>` : ""}</div>`; return; }
+    const zones = [...new Set(E.taches.map((t) => t.zone))].sort(coll);
+    $("plan-liste").innerHTML = zones.map((z) => {
+      const tz = E.taches.filter((t) => t.zone === z).sort((a, b) => (a.actif === false) - (b.actif === false) || ORDRE_FREQ[a.frequence] - ORDRE_FREQ[b.frequence] || coll(a.nom, b.nom));
+      return `<div class="zone"><h3>${esc(z)} <small>${tz.filter((t) => t.actif !== false).length} tâches</small></h3>` + tz.map((t) => `<div class="tache" style="${t.actif === false ? "opacity:.5" : ""}">
+        <span><b>${esc(t.nom)}</b>${t.desinfection ? '<span class="tag des">désinfection</span>' : ""}${t.actif === false ? " · retirée" : ""}
+        <small>${FREQ[t.frequence]}${detail(t) ? " · " + esc(detail(t)) : ""}${t.epi ? " · " + esc(t.epi) : ""}</small></span>
+        ${E.manager ? `<button class="btn ghost petit" type="button" data-modifier="${esc(t.id)}">Modifier</button>` : "<span></span>"}</div>`).join("") + `</div>`;
+    }).join("");
+  }
+  async function chargerPlanPropose() {
+    if (E.taches.length && !confirm("Ajouter les tâches du plan proposé à celles qui existent déjà ?")) return;
+    try {
+      const lot = db.batch();
+      PLAN_PROPOSE.forEach(([zone, nom, frequence, produit, dose, outils, epi, desinfection], i) => lot.set(db.collection("nettoyage-taches").doc(),
+        { zone, nom, frequence, produit, dose, outils, epi, desinfection, actif: true, ordre: i, creeLe: FB.firestore.FieldValue.serverTimestamp() }));
+      await lot.commit();
+      toast("Plan chargé. Adapte les produits et les doses dans l’onglet Plan.");
+    } catch (e) { erreurEcriture(e); }
+  }
+  let edite = null;
+  function ouvrirTache(t) {
+    edite = t || null;
+    $("t-titre").textContent = t ? "Modifier la tâche" : "Nouvelle tâche";
+    $("t-zone").value = t ? t.zone : ""; $("t-nom").value = t ? t.nom : ""; $("t-freq").value = t ? t.frequence : "jour";
+    $("t-produit").value = t ? t.produit || "" : ""; $("t-dose").value = t ? t.dose || "" : "";
+    $("t-outils").value = t ? t.outils || "" : ""; $("t-epi").value = t ? t.epi || "" : ""; $("t-des").checked = t ? !!t.desinfection : false;
+    $("t-retirer").classList.toggle("cache", !t);
+    $("t-retirer").textContent = t && t.actif === false ? "Remettre au plan" : "Retirer";
+    $("t-msg").textContent = "";
+    $("d-tache").showModal();
+  }
+  $("plan-liste").addEventListener("click", (ev) => {
+    if (ev.target.closest("#charger-plan2")) { chargerPlanPropose(); return; }
+    const b = ev.target.closest("[data-modifier]"); if (b) ouvrirTache(E.taches.find((t) => t.id === b.dataset.modifier));
+  });
+  $("ajouter-tache").addEventListener("click", () => ouvrirTache(null));
+  $("t-annuler").addEventListener("click", () => $("d-tache").close());
+  $("t-retirer").addEventListener("click", async () => {
+    if (!edite) return;
+    try { await db.collection("nettoyage-taches").doc(edite.id).update({ actif: edite.actif === false }); $("d-tache").close(); } catch (e) { erreurEcriture(e, $("t-msg")); }
+  });
+  $("f-tache").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const zone = propreNom($("t-zone").value), nom = propreNom($("t-nom").value);
+    if (!zone) { $("t-msg").textContent = "Indique la zone (cuisine, bar…)."; return; }
+    if (!nom) { $("t-msg").textContent = "Indique ce qu’il faut nettoyer."; return; }
+    if (E.taches.some((t) => t.zone.toLowerCase() === zone.toLowerCase() && t.nom.toLowerCase() === nom.toLowerCase() && (!edite || t.id !== edite.id))) { $("t-msg").textContent = "Cette tâche existe déjà dans cette zone."; return; }
+    const zoneExistante = E.taches.map((t) => t.zone).find((z) => z.toLowerCase() === zone.toLowerCase());
+    const donnees = { zone: zoneExistante || zone, nom, frequence: $("t-freq").value, produit: $("t-produit").value.trim(), dose: $("t-dose").value.trim(),
+      outils: $("t-outils").value.trim(), epi: $("t-epi").value.trim(), desinfection: $("t-des").checked };
+    try {
+      if (edite) await db.collection("nettoyage-taches").doc(edite.id).update(donnees);
+      else await db.collection("nettoyage-taches").add(Object.assign({ actif: true, ordre: E.taches.length, creeLe: FB.firestore.FieldValue.serverTimestamp() }, donnees));
+      $("d-tache").close();
+    } catch (e) { erreurEcriture(e, $("t-msg")); }
+  });
+
+  // ---------- Erreurs ----------
+  const estRefus = (e) => e && (e.code === "permission-denied" || /permission/i.test(String(e.message)));
+  function refus(e) {
+    if (!estRefus(e)) return;
+    $("etat").innerHTML = `<div class="info erreur">Lecture refusée par Firebase : la règle du nettoyage n’est pas encore publiée. Dans la console Firebase, Firestore Database → Règles, ajoute ce bloc à côté des autres, puis Publier :<pre>${esc(REGLE)}</pre></div>`;
+  }
+  function erreurEcriture(e, zone) {
+    console.error(e);
+    const t = estRefus(e) ? (E.manager ? "Enregistrement refusé : la règle Firestore du nettoyage manque (voir le message en haut de la page)." : "Seul un manager peut faire cette modification.") : "Enregistrement impossible : vérifie le Wi-Fi et réessaie.";
+    if (zone) zone.textContent = t; else toast(t);
+  }
+
+  // ---------- Onglets ----------
+  function onglet(o) {
+    document.querySelectorAll(".onglet").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.onglet === o)));
+    document.querySelectorAll("[data-section]").forEach((s) => s.classList.toggle("cache", s.dataset.section !== o));
+    if (o === "historique") chargerHistorique();
+  }
+  document.querySelectorAll(".onglet").forEach((b) => b.addEventListener("click", () => onglet(b.dataset.onglet)));
+
+  // ---------- Connexion et données ----------
+  function demarrer() {
+    db.collection("nettoyage-taches").onSnapshot((q) => { E.taches = q.docs.map((d) => Object.assign({ id: d.id }, d.data())); rendreAFaire(); rendrePlan(); }, refus);
+    const a = aujourdhui(), depuis = [lundiDe(a), a.slice(0, 7) + "-01"].sort()[0];
+    db.collection("nettoyages").where("jour", ">=", depuis).orderBy("jour").onSnapshot((q) => { E.faits = q.docs.map((d) => Object.assign({ id: d.id }, d.data())); rendreAFaire(); }, refus);
+    db.collection("parametres").doc("equipe").onSnapshot((d) => {
+      const x = d.exists ? d.data() : {};
+      E.manager = !Array.isArray(x.managers) || x.managers.map((m) => String(m).trim().toLowerCase()).includes(E.moi);
+      rendreAFaire(); rendrePlan(); rendreHistorique();
+    }, () => {});
+    $("h-mois").value = aujourdhui().slice(0, 7);
+  }
+  const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
+  const charger = (src) => new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
+  (async () => {
+    const conf = window.FIREBASE_CONFIG;
+    if (!conf || !conf.projectId) { $("qui").textContent = "Pas de connexion Firebase"; return; }
+    if (!window.firebase) {
+      try { await charger(SDK + "firebase-app-compat.js"); await Promise.all([charger(SDK + "firebase-firestore-compat.js"), charger(SDK + "firebase-auth-compat.js")]); }
+      catch (e) { $("qui").textContent = "Hors ligne"; return; }
+    }
+    FB = window.firebase;
+    const app = FB.apps.length ? FB.app() : FB.initializeApp(conf);
+    db = app.firestore(); const auth = app.auth();
+    try { await db.enablePersistence({ synchronizeTabs: true }); } catch (e) { /* hors ligne indisponible sur ce navigateur */ }
+    let lance = false;
+    auth.onAuthStateChanged((u) => {
+      $("ecran-connexion").classList.toggle("cache", !!u);
+      $("ecran-app").classList.toggle("cache", !u);
+      $("onglets").classList.toggle("cache", !u);
+      $("deconnexion").classList.toggle("cache", !u);
+      $("qui").textContent = u ? u.email || "" : "";
+      E.moi = u ? String(u.email || "").toLowerCase() : "";
+      if (u && !lance) { lance = true; demarrer(); }
+    });
+    $("login-btn").addEventListener("click", async () => {
+      $("login-msg").textContent = "";
+      try { await auth.signInWithEmailAndPassword($("login-email").value.trim().toLowerCase(), $("login-mdp").value); }
+      catch (e) { $("login-msg").textContent = /network/.test(e.code || "") ? "Pas de connexion internet." : "E-mail ou mot de passe incorrect."; }
+    });
+    $("login-mdp").addEventListener("keydown", (e) => { if (e.key === "Enter") $("login-btn").click(); });
+    $("deconnexion").addEventListener("click", () => auth.signOut());
+  })();
+})();
+</script>
+</body>
+</html>
