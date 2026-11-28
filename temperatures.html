@@ -69,7 +69,7 @@
   th { background: #f4efe1; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--gris); }
   td.num { font-weight: 700; white-space: nowrap; }
   tr.hors td.num { color: var(--rouge); }
-  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--bleu-f); color: var(--bleu); margin-left: 4px; }
+  .tag { white-space: nowrap; display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--bleu-f); color: var(--bleu); margin-left: 4px; }
   .connexion { max-width: 420px; margin: 40px auto; background: var(--blanc); border: 1px solid var(--bord); border-radius: 14px; padding: 22px; display: grid; gap: 12px; }
   .connexion h2 { font-family: var(--titre); font-weight: 400; font-size: 22px; text-transform: uppercase; color: var(--vert); margin: 0; }
   .connexion p { margin: 0; color: var(--gris); font-size: 13.5px; }
@@ -221,6 +221,9 @@
   // Limites incohérentes avec le type d'appareil (ex. congélateur réglé à 0–5 °C ou sans maximum)
   const limitesDouteuses = (a) => a.type === "congelateur" ? (a.max == null || a.max > -15) : (a.max == null || a.max > 8 || (a.min != null && a.min < -5));
   const AVERT = (a) => a.type === "congelateur" ? "Limites à vérifier : un congélateur doit être à −18 °C ou moins." : "Limites à vérifier : un frigo doit être entre 0 et 5 °C.";
+  // Norme cantonale, pour repérer un relevé jugé conforme avec des limites mal réglées
+  const NORME = { frigo: { min: 0, max: 5 }, vitrine: { min: 0, max: 5 }, chambre: { min: 0, max: 5 }, congelateur: { min: null, max: -18 } };
+  const horsNorme = (r) => !r.horsLimites && limitesDouteuses(r) && horsLimites(r.valeur, NORME[r.type] || NORME.frigo);
   const horsLimites = (v, a) => (a.min != null && v < a.min) || (a.max != null && v > a.max);
   const limitesTxt = (a) => a.min != null && a.max != null ? `de ${deg(a.min)} à ${deg(a.max)}` : a.max != null ? `${deg(a.max)} au plus` : a.min != null ? `${deg(a.min)} au moins` : "sans limite";
 
@@ -343,13 +346,13 @@
     return E.historique.filter((r) => !app || r.frigo === app).sort((a, b) => a.quand.localeCompare(b.quand) || String(a.frigoNom).localeCompare(String(b.frigoNom)));
   }
   function rendreHistorique() {
-    const l = lignesHistorique(), hors = l.filter((r) => r.horsLimites).length, tard = l.filter((r) => r.manuel).length;
+    const l = lignesHistorique(), hors = l.filter((r) => r.horsLimites || horsNorme(r)).length, tard = l.filter((r) => r.manuel).length;
     $("h-resume").innerHTML = `<span class="pill">${l.length} relevé${l.length > 1 ? "s" : ""}</span>`
       + (hors ? `<span class="pill mauvais">${hors} hors limites</span>` : l.length ? `<span class="pill ok">Tous conformes</span>` : "")
       + (tard ? `<span class="pill">${tard} saisi${tard > 1 ? "s" : ""} plus tard</span>` : "");
     $("h-liste").innerHTML = l.length ? `<table><thead><tr><th>Date</th><th>Heure</th><th>Appareil</th><th>Limites</th><th>Temp.</th><th>Mesure corrective</th><th>Par</th>${E.manager ? "<th></th>" : ""}</tr></thead><tbody>`
-      + l.map((r) => `<tr class="${r.horsLimites ? "hors" : ""}"><td>${esc(jourLong(r.quand))}</td><td>${heure(r.quand)}${r.manuel ? '<span class="tag">saisi plus tard</span>' : ""}</td>
-        <td>${esc(r.frigoNom)}</td><td>${limitesTxt(r)}${limitesDouteuses(r) ? '<span class="tag" style="background:var(--rouge-f);color:var(--rouge)">limites à vérifier</span>' : ""}</td><td class="num">${deg(r.valeur)}</td><td>${esc(r.action || "")}</td><td>${esc(visa(r))}</td>
+      + l.map((r) => `<tr class="${r.horsLimites || horsNorme(r) ? "hors" : ""}"><td>${esc(jourLong(r.quand))}</td><td>${heure(r.quand)}${r.manuel ? '<span class="tag">saisi plus tard</span>' : ""}</td>
+        <td>${esc(r.frigoNom)}</td><td>${limitesTxt(r)}${horsNorme(r) ? `<span class="tag" style="background:var(--rouge-f);color:var(--rouge)">hors norme (${r.type === "congelateur" ? "−18 °C max" : "0 à 5 °C"})</span>` : ""}</td><td class="num">${deg(r.valeur)}</td><td>${esc(r.action || "")}</td><td>${esc(visa(r))}</td>
         ${E.manager ? `<td><button class="btn ghost" type="button" data-supprimer="${esc(r.id)}" style="padding:5px 9px;font-size:12px">Supprimer</button></td>` : ""}</tr>`).join("")
       + `</tbody></table>` : `<div class="vide">Aucun relevé pour ce mois.</div>`;
   }
@@ -384,7 +387,7 @@
     $("feuille").innerHTML = `<h2>Bossa Nova Café — Contrôle des températures, ${esc(mois)}</h2>
       <p>Place de la Gare 3, 1800 Vevey · Limites : froid positif 0 à 5 °C, congelé −18 °C ou moins, sauf indication par appareil.</p>
       <table><thead><tr><th>Date</th><th>Heure</th><th>Appareil</th><th>Limites</th><th>Temp.</th><th>Conforme</th><th>Mesure corrective</th><th>Visa</th></tr></thead><tbody>`
-      + (l.length ? l.map((r) => `<tr><td>${esc(jourLong(r.quand))}</td><td>${heure(r.quand)}${r.manuel ? " *" : ""}</td><td>${esc(r.frigoNom)}</td><td>${limitesTxt(r)}</td><td><b>${deg(r.valeur)}</b></td><td>${r.horsLimites ? "NON" : "oui"}</td><td>${esc(r.action || "")}</td><td>${esc(visa(r))}</td></tr>`).join("")
+      + (l.length ? l.map((r) => `<tr><td>${esc(jourLong(r.quand))}</td><td>${heure(r.quand)}${r.manuel ? " *" : ""}</td><td>${esc(r.frigoNom)}</td><td>${limitesTxt(r)}</td><td><b>${deg(r.valeur)}</b></td><td>${r.horsLimites || horsNorme(r) ? "NON" : "oui"}</td><td>${esc(r.action || "")}</td><td>${esc(visa(r))}</td></tr>`).join("")
         : `<tr><td colspan="8">Aucun relevé.</td></tr>`)
       + `</tbody></table><p style="margin-top:6px">* relevé saisi après coup, à l’heure indiquée.</p>
       <div class="signature"><span>Responsable de l’autocontrôle : ____________________</span><span>Date et signature : ____________________</span></div>`;
