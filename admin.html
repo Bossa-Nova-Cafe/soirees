@@ -155,6 +155,11 @@
           <p>Fermeture de caisse par serveur, contrôle et clôture par le manager, historique et export pour la comptabilité.</p>
           <div class="etat" id="etat-caisse"></div>
         </a>
+        <a class="carte" href="temperatures.html">
+          <h3>Températures <span>→</span></h3>
+          <p>Relever les frigos et congélateurs, noter les mesures correctives, imprimer la feuille du mois pour le contrôle d’hygiène.</p>
+          <div class="etat" id="etat-temp"></div>
+        </a>
         <a class="carte" href="../bossa-nova-reservations/index.html#gestion">
           <h3>Réservations <span>→</span></h3>
           <p>Soirées Music, Match, Brasil, Pizza a Gogo, Feijoada : créer, suivre le remplissage, confirmer par WhatsApp.</p>
@@ -506,22 +511,39 @@
       ecrireListe(liste.concat([m]).sort(), m + " ajouté à l’équipe.");
     });
 
-    let stopStock = null, stopCaisse = null;
+    let stopStock = null, stopCaisse = null, stopTemp = null;
     auth.onAuthStateChanged((u) => {
       $("deconnexion").classList.toggle("cache", !u);
       $("connexion").classList.toggle("cache", !!u);
       $("qui").textContent = u ? "Connecté : " + u.email : "";
       if (stopStock) { stopStock(); stopStock = null; }
       if (stopCaisse) { stopCaisse(); stopCaisse = null; }
+      if (stopTemp) { stopTemp(); stopTemp = null; }
       if (stopEquipe) { stopEquipe(); stopEquipe = null; }
       $("section-equipe").classList.toggle("cache", !u);
       suivreAlertes(!!u);
-      if (!u) { $("etat-stock").innerHTML = ""; $("etat-caisse").innerHTML = ""; return; }
+      if (!u) { $("etat-stock").innerHTML = ""; $("etat-caisse").innerHTML = ""; $("etat-temp").innerHTML = ""; return; }
       // Caisse : fermetures à valider et en cours
       stopCaisse = db.collection("caisse-fermetures").where("statut", "in", ["a_valider", "brouillon"]).onSnapshot((q) => {
         const f = q.docs.map((d) => d.data()), av = f.filter((x) => x.statut === "a_valider").length, ec = f.length - av;
         $("etat-caisse").innerHTML = (av ? pill(av + " à valider", "attention") : pill("Rien à valider", "ok")) + (ec ? pill(ec + " en cours", "info") : "");
       }, () => { $("etat-caisse").innerHTML = pill("Règle Firebase de la caisse manquante", "attention"); });
+      // Températures : appareils pas encore relevés aujourd'hui, et dernier relevé hors limites
+      {
+        const d = new Date(), jour = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        let app = null, rel = null, s1 = null, s2 = null;
+        const rendreTemp = () => {
+          if (!app || !rel) return;
+          if (!app.length) { $("etat-temp").innerHTML = pill("Appareils à ajouter", "attention"); return; }
+          const dernier = (id) => rel.filter((r) => r.frigo === id).sort((a, b) => b.quand.localeCompare(a.quand))[0];
+          const manque = app.filter((a) => !dernier(a.id)).length, hors = app.filter((a) => { const r = dernier(a.id); return r && r.horsLimites; }).length;
+          $("etat-temp").innerHTML = (hors ? pill(hors + " hors limites", "alerte") : "") + (manque ? pill(manque + " à relever aujourd’hui", "info") : hors ? "" : pill("Tout est relevé", "ok"));
+        };
+        const sansRegle = () => { $("etat-temp").innerHTML = pill("Règle Firebase des températures manquante", "attention"); };
+        s1 = db.collection("frigos").onSnapshot((q) => { app = q.docs.map((x) => Object.assign({ id: x.id }, x.data())).filter((a) => a.actif !== false); rendreTemp(); }, sansRegle);
+        s2 = db.collection("temperatures").where("jour", "==", jour).onSnapshot((q) => { rel = q.docs.map((x) => x.data()); rendreTemp(); }, sansRegle);
+        stopTemp = () => { s1(); s2(); };
+      }
       moi = propre(u.email);
       stopEquipe = EQ.onSnapshot((d) => {
         liste = d.exists && Array.isArray(d.data().emails) ? d.data().emails.map(propre) : null;

@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f3d2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Températures">
+<title>Températures — Bossa Nova Café</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Autocontrôle d'hygiène : le relevé des températures des frigos et des
+     congélateurs. Un geste par appareil ; la date et l'heure sont celles du
+     moment, mais se corrigent pour un relevé noté sur papier et saisi plus tard.
+     Le relevé du mois s'imprime pour le contrôle des denrées. */
+  :root {
+    --vert: #0f3d2e; --vert-f: #082a1f; --jaune: #f2c230;
+    --creme: #fbf6e9; --blanc: #fff; --texte: #1d1d1b; --gris: #66665f; --bord: #e2dac3;
+    --rouge: #b3261e; --rouge-f: #fde6e3; --brun: #8a5c00; --brun-f: #fdf0cc; --ok: #1e7a3e; --ok-f: #e5f3ea;
+    --bleu: #1a4f8a; --bleu-f: #eaf1fb;
+    --titre: "Anton", Impact, "Arial Narrow", sans-serif;
+    --corps: "Poppins", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font-family: var(--corps); background: var(--creme); color: var(--texte); font-size: 15px; line-height: 1.45; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .cache { display: none !important; }
+  header.tete { background: var(--vert); color: var(--creme); }
+  .in { max-width: 900px; margin: 0 auto; padding: 18px max(16px, env(safe-area-inset-right, 0px)) 18px max(16px, env(safe-area-inset-left, 0px)); }
+  .tete .in { display: flex; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; align-items: flex-end; padding-bottom: 0; }
+  .marque { font-size: 12px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--jaune); }
+  h1 { font-family: var(--titre); font-weight: 400; font-size: 34px; text-transform: uppercase; letter-spacing: .5px; margin: 2px 0 0; line-height: 1.05; }
+  .compte { font-size: 13px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .compte button { background: none; border: 0; color: var(--creme); text-decoration: underline; padding: 0; }
+  .onglets { display: flex; gap: 4px; width: 100%; margin-top: 10px; }
+  .onglet { background: none; border: 0; color: #b7cbbf; padding: 9px 14px 11px; border-bottom: 3px solid transparent; font-weight: 600; }
+  .onglet[aria-selected="true"] { color: var(--creme); border-bottom-color: var(--jaune); }
+  .info { padding: 12px 14px; border-radius: 12px; background: #fff6d6; color: #5c4400; font-size: 13.5px; margin-bottom: 14px; }
+  .info.erreur { background: var(--rouge-f); color: var(--rouge); }
+  .info pre { white-space: pre-wrap; background: #fff; padding: 8px; border-radius: 8px; font-size: 12px; color: var(--texte); }
+  .resume { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .pill { display: inline-flex; align-items: center; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: #efe9da; color: var(--gris); }
+  .pill.ok { background: var(--ok-f); color: var(--ok); }
+  .pill.mauvais { background: var(--rouge-f); color: var(--rouge); }
+  .pill.attente { background: var(--brun-f); color: var(--brun); }
+  .grille { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .appareil { background: var(--blanc); border: 1px solid var(--bord); border-left: 6px solid #e0a100; border-radius: 14px; padding: 14px 16px; display: grid; gap: 6px; }
+  .appareil.ok { border-left-color: var(--ok); }
+  .appareil.mauvais { border-left-color: var(--rouge); }
+  .appareil h2 { margin: 0; font-size: 17px; color: var(--vert); display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .appareil h2 small { font-size: 12px; color: var(--gris); font-weight: 500; }
+  .derniere { font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .ok .derniere { color: var(--ok); } .mauvais .derniere { color: var(--rouge); }
+  .appareil p { margin: 0; font-size: 13px; color: var(--gris); }
+  .btn { border: 0; border-radius: 10px; padding: 10px 15px; font-weight: 600; font-size: 14px; background: var(--vert); color: var(--creme); white-space: nowrap; }
+  .btn.jaune { background: var(--jaune); color: var(--vert); }
+  .btn.ghost { background: var(--blanc); border: 1.5px solid var(--bord); color: var(--texte); }
+  .btn.danger { background: var(--blanc); border: 1.5px solid var(--rouge-f); color: var(--rouge); }
+  .vide { padding: 22px; text-align: center; color: var(--gris); background: var(--blanc); border: 1px dashed var(--bord); border-radius: 14px; }
+  .barre { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 14px; }
+  label.f { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--gris); }
+  .champ { width: 100%; padding: 11px 12px; border: 1.5px solid var(--bord); border-radius: 10px; background: var(--blanc); font-size: 16px; }
+  table { width: 100%; border-collapse: collapse; background: var(--blanc); border-radius: 12px; overflow: hidden; font-size: 14px; }
+  th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid #eee6d3; vertical-align: top; }
+  th { background: #f4efe1; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--gris); }
+  td.num { font-weight: 700; white-space: nowrap; }
+  tr.hors td.num { color: var(--rouge); }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--bleu-f); color: var(--bleu); margin-left: 4px; }
+  .connexion { max-width: 420px; margin: 40px auto; background: var(--blanc); border: 1px solid var(--bord); border-radius: 14px; padding: 22px; display: grid; gap: 12px; }
+  .connexion h2 { font-family: var(--titre); font-weight: 400; font-size: 22px; text-transform: uppercase; color: var(--vert); margin: 0; }
+  .connexion p { margin: 0; color: var(--gris); font-size: 13.5px; }
+  .erreur-txt { color: var(--rouge); font-size: 13.5px; margin: 0; }
+  dialog { border: 0; border-radius: 18px; padding: 20px; width: min(460px, calc(100% - 24px)); }
+  dialog::backdrop { background: rgba(8, 42, 31, .55); }
+  dialog h3 { margin: 0 0 4px; font-size: 19px; color: var(--vert); }
+  dialog form { display: grid; gap: 12px; }
+  .sous { margin: 0; color: var(--gris); font-size: 13.5px; }
+  .temp { font-size: 34px; font-weight: 700; text-align: center; padding: 10px; }
+  .pas { display: flex; gap: 8px; justify-content: center; }
+  .pas button { width: 56px; height: 44px; border-radius: 12px; border: 1.5px solid var(--bord); background: var(--blanc); font-size: 18px; font-weight: 700; color: var(--vert); }
+  .alerte-temp { padding: 10px 12px; border-radius: 10px; background: var(--rouge-f); color: var(--rouge); font-size: 13.5px; font-weight: 600; }
+  .actions { display: flex; gap: 9px; justify-content: flex-end; flex-wrap: wrap; }
+  .liste-app { display: grid; gap: 8px; }
+  .ligne-app { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--blanc); border: 1px solid var(--bord); border-radius: 12px; padding: 11px 14px; }
+  .ligne-app.inactif { opacity: .55; }
+  .ligne-app small { display: block; color: var(--gris); }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--vert); color: var(--creme); padding: 11px 18px; border-radius: 999px; font-size: 14px; font-weight: 600; z-index: 60; max-width: calc(100% - 28px); text-align: center; }
+
+  /* La feuille du mois, telle qu'on la remet à l'inspecteur */
+  #feuille { display: none; }
+  @media print {
+    body { background: #fff; font-size: 11px; }
+    body > *:not(#feuille) { display: none !important; }
+    #feuille { display: block !important; }
+    #feuille h2 { font-size: 16px; margin: 0 0 2px; }
+    #feuille p { margin: 0 0 8px; }
+    #feuille table { font-size: 10.5px; page-break-inside: auto; }
+    #feuille tr { page-break-inside: avoid; }
+    #feuille th { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #feuille .signature { margin-top: 18px; display: flex; gap: 40px; }
+    @page { size: A4; margin: 12mm; }
+  }
+</style>
+</head>
+<body>
+<script src="nav-admin.js" data-page="temperatures"></script>
+<header class="tete">
+  <div class="in">
+    <div><div class="marque">Bossa Nova Café · Autocontrôle</div><h1>Températures</h1></div>
+    <div class="compte"><span id="qui">…</span><button type="button" id="deconnexion" class="cache">Déconnexion</button></div>
+    <nav class="onglets cache" id="onglets" role="tablist">
+      <button class="onglet" role="tab" data-onglet="releve" aria-selected="true">Relevé du jour</button>
+      <button class="onglet" role="tab" data-onglet="historique" aria-selected="false">Historique</button>
+      <button class="onglet" role="tab" data-onglet="appareils" aria-selected="false">Appareils</button>
+    </nav>
+  </div>
+</header>
+
+<section class="connexion cache" id="ecran-connexion">
+  <h2>Connexion</h2>
+  <p>Réservé à l’équipe du Bossa Nova. Même compte que les réservations et l’administration.</p>
+  <label class="f">E-mail<input class="champ" type="email" id="login-email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email"></label>
+  <label class="f">Mot de passe<input class="champ" type="password" id="login-mdp" autocomplete="current-password"></label>
+  <p class="erreur-txt" id="login-msg"></p>
+  <button class="btn" type="button" id="login-btn">Se connecter</button>
+</section>
+
+<main id="ecran-app" class="cache">
+  <div class="in">
+    <div id="etat"></div>
+
+    <section data-section="releve">
+      <div class="resume" id="resume"></div>
+      <div class="grille" id="grille"></div>
+    </section>
+
+    <section data-section="historique" class="cache">
+      <div class="barre">
+        <label class="f">Mois<input class="champ" type="month" id="h-mois"></label>
+        <label class="f">Appareil<select class="champ" id="h-appareil"></select></label>
+        <button class="btn" type="button" id="h-imprimer">Imprimer la feuille du mois</button>
+        <button class="btn ghost" type="button" id="h-csv">Télécharger (Excel)</button>
+      </div>
+      <div class="resume" id="h-resume"></div>
+      <div id="h-liste"></div>
+    </section>
+
+    <section data-section="appareils" class="cache">
+      <p class="sous" style="margin-bottom:12px">Les frigos, congélateurs et vitrines à relever. Limites par défaut selon la directive vaudoise : froid positif de 0 à 5 °C, congelé à −18 °C ou moins. Un appareil retiré n’apparaît plus au relevé, mais ses relevés passés restent dans l’historique.</p>
+      <div class="liste-app" id="liste-app"></div>
+      <div style="margin-top:12px"><button class="btn jaune" type="button" id="ajouter-app">+ Ajouter un appareil</button></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="d-releve">
+  <form method="dialog" id="f-releve" novalidate>
+    <h3 id="r-titre">Relevé</h3>
+    <p class="sous" id="r-limites"></p>
+    <div class="temp"><input class="champ" id="r-valeur" inputmode="decimal" placeholder="°C" style="font-size:32px;text-align:center;font-weight:700" aria-label="Température en °C"></div>
+    <div class="pas"><button type="button" data-pas="-1">−1</button><button type="button" data-pas="-0.5">−0,5</button><button type="button" data-pas="0.5">+0,5</button><button type="button" data-pas="1">+1</button></div>
+    <label class="f">Date et heure du contrôle<input class="champ" type="datetime-local" id="r-quand"></label>
+    <p class="sous" id="r-quand-note">C’est l’heure actuelle. Corrige-la si tu saisis un relevé fait plus tôt.</p>
+    <div id="r-hors" class="alerte-temp cache">Hors limites. Indique ce que tu as fait, puis refais un relevé dans une heure.</div>
+    <label class="f" id="r-action-bloc">Mesure corrective <span id="r-action-oblig">(obligatoire hors limites)</span>
+      <textarea class="champ" id="r-action" rows="2" placeholder="Ex. porte mal fermée, refermée ; thermostat réglé ; produits déplacés dans le frigo 2"></textarea></label>
+    <p class="erreur-txt" id="r-msg"></p>
+    <div class="actions"><button type="button" class="btn ghost" id="r-annuler">Annuler</button><button type="submit" class="btn">Enregistrer</button></div>
+  </form>
+</dialog>
+
+<dialog id="d-appareil">
+  <form method="dialog" id="f-appareil" novalidate>
+    <h3 id="a-titre">Appareil</h3>
+    <label class="f">Nom<input class="champ" id="a-nom" placeholder="Frigo cuisine, Congélateur bar…" autocomplete="off"></label>
+    <label class="f">Type<select class="champ" id="a-type">
+      <option value="frigo">Frigo</option><option value="congelateur">Congélateur</option>
+      <option value="vitrine">Vitrine réfrigérée</option><option value="chambre">Chambre froide</option></select></label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <label class="f">Minimum (°C)<input class="champ" id="a-min" inputmode="decimal"></label>
+      <label class="f">Maximum (°C)<input class="champ" id="a-max" inputmode="decimal"></label>
+    </div>
+    <label class="f">Emplacement (facultatif)<input class="champ" id="a-lieu" placeholder="Cuisine, bar, cave…" autocomplete="off"></label>
+    <p class="erreur-txt" id="a-msg"></p>
+    <div class="actions"><button type="button" class="btn danger cache" id="a-retirer">Retirer</button><button type="button" class="btn ghost" id="a-annuler">Annuler</button><button type="submit" class="btn">Enregistrer</button></div>
+  </form>
+</dialog>
+
+<div id="feuille"></div>
+<div id="toast" class="toast cache" role="status" aria-live="polite"></div>
+
+<script src="firebase-config.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const pad = (n) => String(n).padStart(2, "0");
+  const maintenant = () => window.JOURNIA_MAINTENANT ? new Date(window.JOURNIA_MAINTENANT) : new Date();
+  const enLocal = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const aujourdhui = () => enLocal(maintenant()).slice(0, 10);
+  const nf = new Intl.NumberFormat("fr-CH", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const deg = (v) => (v == null || v === "" ? "—" : nf.format(v).replace("-", "−") + " °C");
+  const lireNombre = (v) => { const t = String(v ?? "").trim().replace(",", ".").replace("−", "-"); if (t === "") return null; const n = Number(t); return Number.isFinite(n) ? Math.round(n * 10) / 10 : NaN; };
+  const jourLong = (iso) => new Intl.DateTimeFormat("fr-CH", { weekday: "short", day: "numeric", month: "short" }).format(new Date(iso.slice(0, 10) + "T12:00"));
+  const heure = (q) => q.slice(11, 16);
+  const toast = (t) => { const el = $("toast"); el.textContent = t; el.classList.remove("cache"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add("cache"), 3000); };
+
+  const TYPES = { frigo: "Frigo", congelateur: "Congélateur", vitrine: "Vitrine réfrigérée", chambre: "Chambre froide" };
+  // Directive vaudoise : froid positif entre 0 et 5 °C, congelé à −18 °C au minimum.
+  const LIMITES = { frigo: [0, 5], vitrine: [0, 5], chambre: [0, 5], congelateur: [-30, -18] };
+  const horsLimites = (v, a) => (a.min != null && v < a.min) || (a.max != null && v > a.max);
+  const limitesTxt = (a) => a.min != null && a.max != null ? `de ${deg(a.min)} à ${deg(a.max)}` : a.max != null ? `${deg(a.max)} au plus` : a.min != null ? `${deg(a.min)} au moins` : "sans limite";
+
+  const REGLE = `    // Températures des frigos (autocontrôle d'hygiène) : l'équipe relève, seul un manager corrige ou supprime.
+    match /frigos/{id} {
+      allow read: if admin();
+      allow write: if manager();
+    }
+    match /temperatures/{id} {
+      allow read: if admin();
+      allow create: if admin()
+        && request.resource.data.valeur is number
+        && request.resource.data.valeur > -60 && request.resource.data.valeur < 50
+        && request.resource.data.frigo is string
+        && request.resource.data.quand is string
+        && request.resource.data.quand.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}')
+        && request.resource.data.jour == request.resource.data.quand.split('T')[0]
+        && request.resource.data.par == request.auth.token.email.lower();
+      allow update, delete: if manager();
+    }`;
+
+  const E = { appareils: [], releves: [], historique: [], moi: "", manager: true, onglet: "releve" };
+  let db = null, FB = null;
+
+  // ---------- Relevé du jour ----------
+  function dernierPar(id) { return E.releves.filter((r) => r.frigo === id).sort((a, b) => b.quand.localeCompare(a.quand))[0] || null; }
+  function duJour(id) { const j = aujourdhui(); return E.releves.filter((r) => r.frigo === id && r.jour === j).sort((a, b) => a.quand.localeCompare(b.quand)); }
+  function etatAppareil(a) {
+    const jour = duJour(a.id), d = jour[jour.length - 1];
+    if (!d) return "attente";
+    return d.horsLimites ? "mauvais" : "ok";
+  }
+  function rendreReleve() {
+    const actifs = E.appareils.filter((a) => a.actif !== false);
+    if (!actifs.length) {
+      $("resume").innerHTML = "";
+      $("grille").innerHTML = `<div class="vide">Aucun appareil enregistré.<br>${E.manager ? "Commence par l’onglet <b>Appareils</b> : ajoute tes frigos et congélateurs." : "Demande à un manager d’ajouter les frigos et congélateurs."}</div>`;
+      return;
+    }
+    const n = (e) => actifs.filter((a) => etatAppareil(a) === e).length;
+    $("resume").innerHTML = `<span class="pill">${actifs.length} appareil${actifs.length > 1 ? "s" : ""}</span>`
+      + (n("attente") ? `<span class="pill attente">${n("attente")} pas encore relevé${n("attente") > 1 ? "s" : ""} aujourd’hui</span>` : "")
+      + (n("mauvais") ? `<span class="pill mauvais">${n("mauvais")} hors limites</span>` : "")
+      + (n("ok") ? `<span class="pill ok">${n("ok")} conforme${n("ok") > 1 ? "s" : ""}</span>` : "");
+    $("grille").innerHTML = actifs.map((a) => {
+      const e = etatAppareil(a), jour = duJour(a.id), d = dernierPar(a.id);
+      return `<article class="appareil ${e}">
+        <h2>${esc(a.nom)} <small>${esc(TYPES[a.type] || "")}</small></h2>
+        <div class="derniere">${jour.length ? deg(jour[jour.length - 1].valeur) : "—"}</div>
+        <p>${jour.length ? `Aujourd’hui : ${jour.map((r) => `${heure(r.quand)} ${deg(r.valeur)}`).join(" · ")}` : d ? `Pas encore relevé aujourd’hui · dernier : ${esc(jourLong(d.quand))} ${heure(d.quand)}, ${deg(d.valeur)}` : "Jamais relevé"}</p>
+        ${e === "mauvais" ? `<p style="color:var(--rouge)"><b>Mesure : ${esc(jour[jour.length - 1].action || "—")}</b> · refais un relevé pour vérifier.</p>` : ""}
+        <p>Limites : ${limitesTxt(a)}${a.lieu ? " · " + esc(a.lieu) : ""}</p>
+        <div><button class="btn" type="button" data-relever="${esc(a.id)}">Relever</button></div>
+      </article>`;
+    }).join("");
+  }
+  $("grille").addEventListener("click", (ev) => { const b = ev.target.closest("[data-relever]"); if (b) ouvrirReleve(b.dataset.relever); });
+
+  let enCours = null;
+  function ouvrirReleve(id) {
+    const a = E.appareils.find((x) => x.id === id); if (!a) return;
+    enCours = a;
+    $("r-titre").textContent = a.nom;
+    $("r-limites").textContent = `${TYPES[a.type] || ""} · limites ${limitesTxt(a)}`;
+    const d = dernierPar(a.id);
+    $("r-valeur").value = d ? String(d.valeur).replace(".", ",") : "";
+    $("r-quand").value = enLocal(maintenant());
+    $("r-quand").max = enLocal(maintenant());
+    $("r-action").value = ""; $("r-msg").textContent = "";
+    majHors();
+    $("d-releve").showModal();
+    setTimeout(() => { $("r-valeur").focus(); $("r-valeur").select && $("r-valeur").select(); }, 50);
+  }
+  function majHors() {
+    const v = lireNombre($("r-valeur").value), hors = enCours && v != null && !Number.isNaN(v) && horsLimites(v, enCours);
+    $("r-hors").classList.toggle("cache", !hors);
+    $("r-action-oblig").classList.toggle("cache", !hors);
+    const ecart = Math.abs(new Date($("r-quand").value) - maintenant()) / 60000;
+    $("r-quand-note").textContent = ecart > 10 ? "Relevé saisi après coup : il sera marqué « saisi plus tard » dans l’historique." : "C’est l’heure actuelle. Corrige-la si tu saisis un relevé fait plus tôt.";
+  }
+  $("r-valeur").addEventListener("input", majHors);
+  $("r-quand").addEventListener("input", majHors);
+  document.querySelectorAll("[data-pas]").forEach((b) => b.addEventListener("click", () => {
+    const v = lireNombre($("r-valeur").value);
+    const base = v == null || Number.isNaN(v) ? (enCours && enCours.type === "congelateur" ? -18 : 4) : v;
+    $("r-valeur").value = String(Math.round((base + Number(b.dataset.pas)) * 10) / 10).replace(".", ",");
+    majHors();
+  }));
+  $("r-annuler").addEventListener("click", () => $("d-releve").close());
+  $("f-releve").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const a = enCours; if (!a) return;
+    const v = lireNombre($("r-valeur").value), quand = $("r-quand").value, action = $("r-action").value.trim();
+    if (v == null || Number.isNaN(v)) { $("r-msg").textContent = "Indique la température lue sur le thermomètre."; return; }
+    if (v <= -60 || v >= 50) { $("r-msg").textContent = "Cette température n’est pas plausible : vérifie la saisie."; return; }
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(quand)) { $("r-msg").textContent = "Indique la date et l’heure du contrôle."; return; }
+    if (new Date(quand) - maintenant() > 5 * 60000) { $("r-msg").textContent = "La date et l’heure ne peuvent pas être dans le futur."; return; }
+    const hors = horsLimites(v, a);
+    if (hors && !action) { $("r-msg").textContent = "Hors limites : indique la mesure corrective."; return; }
+    const manuel = Math.abs(new Date(quand) - maintenant()) > 10 * 60000;
+    const releve = { frigo: a.id, frigoNom: a.nom, type: a.type, min: a.min ?? null, max: a.max ?? null, valeur: v, quand, jour: quand.slice(0, 10),
+      horsLimites: hors, action, manuel, par: E.moi };
+    try {
+      await db.collection("temperatures").add(Object.assign({ saisiLe: FB.firestore.FieldValue.serverTimestamp() }, releve));
+      $("d-releve").close();
+      toast(hors ? "Enregistré. Refais un relevé dans une heure." : "Relevé enregistré.");
+    } catch (e) { erreurEcriture(e, $("r-msg")); }
+  });
+
+  // ---------- Historique ----------
+  function lignesHistorique() {
+    const app = $("h-appareil").value;
+    return E.historique.filter((r) => !app || r.frigo === app).sort((a, b) => a.quand.localeCompare(b.quand) || String(a.frigoNom).localeCompare(String(b.frigoNom)));
+  }
+  function rendreHistorique() {
+    const l = lignesHistorique(), hors = l.filter((r) => r.horsLimites).length, tard = l.filter((r) => r.manuel).length;
+    $("h-resume").innerHTML = `<span class="pill">${l.length} relevé${l.length > 1 ? "s" : ""}</span>`
+      + (hors ? `<span class="pill mauvais">${hors} hors limites</span>` : l.length ? `<span class="pill ok">Tous conformes</span>` : "")
+      + (tard ? `<span class="pill">${tard} saisi${tard > 1 ? "s" : ""} plus tard</span>` : "");
+    $("h-liste").innerHTML = l.length ? `<table><thead><tr><th>Date</th><th>Heure</th><th>Appareil</th><th>Temp.</th><th>Mesure corrective</th><th>Par</th>${E.manager ? "<th></th>" : ""}</tr></thead><tbody>`
+      + l.map((r) => `<tr class="${r.horsLimites ? "hors" : ""}"><td>${esc(jourLong(r.quand))}</td><td>${heure(r.quand)}${r.manuel ? '<span class="tag">saisi plus tard</span>' : ""}</td>
+        <td>${esc(r.frigoNom)}</td><td class="num">${deg(r.valeur)}</td><td>${esc(r.action || "")}</td><td>${esc(String(r.par || "").split("@")[0])}</td>
+        ${E.manager ? `<td><button class="btn ghost" type="button" data-supprimer="${esc(r.id)}" style="padding:5px 9px;font-size:12px">Supprimer</button></td>` : ""}</tr>`).join("")
+      + `</tbody></table>` : `<div class="vide">Aucun relevé pour ce mois.</div>`;
+  }
+  $("h-liste").addEventListener("click", async (ev) => {
+    const b = ev.target.closest("[data-supprimer]"); if (!b) return;
+    const r = E.historique.find((x) => x.id === b.dataset.supprimer); if (!r) return;
+    if (!confirm(`Supprimer le relevé ${r.frigoNom}, ${jourLong(r.quand)} ${heure(r.quand)}, ${deg(r.valeur)} ? Pour une erreur de saisie seulement : un relevé hors limites réel doit rester.`)) return;
+    try { await db.collection("temperatures").doc(r.id).delete(); toast("Relevé supprimé."); } catch (e) { erreurEcriture(e, $("etat")); }
+  });
+  let arretHistorique = null;
+  function chargerHistorique() {
+    const m = $("h-mois").value || aujourdhui().slice(0, 7);
+    if (arretHistorique) arretHistorique();
+    arretHistorique = db.collection("temperatures").where("jour", ">=", m + "-01").where("jour", "<=", m + "-31").orderBy("jour")
+      .onSnapshot((q) => { E.historique = q.docs.map((d) => Object.assign({ id: d.id }, d.data())); rendreHistorique(); }, refus);
+  }
+  $("h-mois").addEventListener("change", chargerHistorique);
+  $("h-appareil").addEventListener("change", rendreHistorique);
+  $("h-csv").addEventListener("click", () => {
+    const l = lignesHistorique();
+    const cel = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`;
+    const csv = ["Date;Heure;Appareil;Type;Température (°C);Minimum;Maximum;Hors limites;Mesure corrective;Saisi plus tard;Par"]
+      .concat(l.map((r) => [r.jour, heure(r.quand), r.frigoNom, TYPES[r.type] || r.type, String(r.valeur).replace(".", ","), r.min ?? "", r.max ?? "", r.horsLimites ? "oui" : "non", r.action || "", r.manuel ? "oui" : "non", r.par || ""].map(cel).join(";"))).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `temperatures-${$("h-mois").value || aujourdhui().slice(0, 7)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  $("h-imprimer").addEventListener("click", () => {
+    const l = lignesHistorique(), m = $("h-mois").value || aujourdhui().slice(0, 7);
+    const mois = new Intl.DateTimeFormat("fr-CH", { month: "long", year: "numeric" }).format(new Date(m + "-15T12:00"));
+    $("feuille").innerHTML = `<h2>Bossa Nova Café — Contrôle des températures, ${esc(mois)}</h2>
+      <p>Place de la Gare 3, 1800 Vevey · Limites : froid positif 0 à 5 °C, congelé −18 °C ou moins, sauf indication par appareil.</p>
+      <table><thead><tr><th>Date</th><th>Heure</th><th>Appareil</th><th>Limites</th><th>Temp.</th><th>Conforme</th><th>Mesure corrective</th><th>Visa</th></tr></thead><tbody>`
+      + (l.length ? l.map((r) => `<tr><td>${esc(jourLong(r.quand))}</td><td>${heure(r.quand)}${r.manuel ? " *" : ""}</td><td>${esc(r.frigoNom)}</td><td>${limitesTxt(r)}</td><td><b>${deg(r.valeur)}</b></td><td>${r.horsLimites ? "NON" : "oui"}</td><td>${esc(r.action || "")}</td><td>${esc(String(r.par || "").split("@")[0])}</td></tr>`).join("")
+        : `<tr><td colspan="8">Aucun relevé.</td></tr>`)
+      + `</tbody></table><p style="margin-top:6px">* relevé saisi après coup, à l’heure indiquée.</p>
+      <div class="signature"><span>Responsable de l’autocontrôle : ____________________</span><span>Date et signature : ____________________</span></div>`;
+    window.print();
+  });
+
+  // ---------- Appareils ----------
+  function rendreAppareils() {
+    const l = E.appareils.slice().sort((a, b) => (a.actif === false) - (b.actif === false) || String(a.nom).localeCompare(String(b.nom), "fr"));
+    $("liste-app").innerHTML = l.length ? l.map((a) => `<div class="ligne-app ${a.actif === false ? "inactif" : ""}">
+        <span><b>${esc(a.nom)}</b>${a.actif === false ? " · retiré" : ""}<small>${esc(TYPES[a.type] || "")} · ${limitesTxt(a)}${a.lieu ? " · " + esc(a.lieu) : ""}</small></span>
+        ${E.manager ? `<button class="btn ghost" type="button" data-modifier="${esc(a.id)}">Modifier</button>` : "<span></span>"}</div>`).join("")
+      : `<div class="vide">Aucun appareil pour l’instant.</div>`;
+    $("ajouter-app").classList.toggle("cache", !E.manager);
+    $("h-appareil").innerHTML = `<option value="">Tous les appareils</option>` + E.appareils.map((a) => `<option value="${esc(a.id)}">${esc(a.nom)}${a.actif === false ? " (retiré)" : ""}</option>`).join("");
+  }
+  let edite = null;
+  function ouvrirAppareil(a) {
+    edite = a || null;
+    $("a-titre").textContent = a ? "Modifier l’appareil" : "Nouvel appareil";
+    $("a-nom").value = a ? a.nom : "";
+    $("a-type").value = a ? a.type : "frigo";
+    $("a-lieu").value = a ? a.lieu || "" : "";
+    const [mn, mx] = a ? [a.min, a.max] : LIMITES.frigo;
+    $("a-min").value = mn == null ? "" : String(mn).replace(".", ",");
+    $("a-max").value = mx == null ? "" : String(mx).replace(".", ",");
+    $("a-retirer").classList.toggle("cache", !a);
+    $("a-retirer").textContent = a && a.actif === false ? "Remettre au relevé" : "Retirer";
+    $("a-msg").textContent = "";
+    $("d-appareil").showModal();
+  }
+  $("a-type").addEventListener("change", () => { if (edite) return; const [mn, mx] = LIMITES[$("a-type").value]; $("a-min").value = String(mn).replace(".", ","); $("a-max").value = String(mx).replace(".", ","); });
+  $("ajouter-app").addEventListener("click", () => ouvrirAppareil(null));
+  $("liste-app").addEventListener("click", (ev) => { const b = ev.target.closest("[data-modifier]"); if (b) ouvrirAppareil(E.appareils.find((a) => a.id === b.dataset.modifier)); });
+  $("a-annuler").addEventListener("click", () => $("d-appareil").close());
+  $("a-retirer").addEventListener("click", async () => {
+    if (!edite) return;
+    try { await db.collection("frigos").doc(edite.id).update({ actif: edite.actif === false }); $("d-appareil").close(); } catch (e) { erreurEcriture(e, $("a-msg")); }
+  });
+  $("f-appareil").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const nom = $("a-nom").value.trim(), mn = lireNombre($("a-min").value), mx = lireNombre($("a-max").value);
+    if (!nom) { $("a-msg").textContent = "Donne un nom à l’appareil."; return; }
+    if (Number.isNaN(mn) || Number.isNaN(mx)) { $("a-msg").textContent = "Les limites doivent être des nombres."; return; }
+    if (mn != null && mx != null && mn >= mx) { $("a-msg").textContent = "Le minimum doit être plus bas que le maximum."; return; }
+    if (E.appareils.some((a) => a.nom.toLowerCase() === nom.toLowerCase() && (!edite || a.id !== edite.id))) { $("a-msg").textContent = "Un appareil porte déjà ce nom."; return; }
+    const donnees = { nom, type: $("a-type").value, min: mn, max: mx, lieu: $("a-lieu").value.trim() };
+    try {
+      if (edite) await db.collection("frigos").doc(edite.id).update(donnees);
+      else await db.collection("frigos").add(Object.assign({ actif: true, creeLe: FB.firestore.FieldValue.serverTimestamp() }, donnees));
+      $("d-appareil").close();
+    } catch (e) { erreurEcriture(e, $("a-msg")); }
+  });
+
+  // ---------- Erreurs ----------
+  const estRefus = (e) => e && (e.code === "permission-denied" || /permission/i.test(String(e.message)));
+  function refus(e) {
+    if (!estRefus(e)) return;
+    $("etat").innerHTML = `<div class="info erreur">Lecture refusée par Firebase : la règle des températures n’est pas encore publiée. Dans la console Firebase, Firestore Database → Règles, ajoute ce bloc à côté des autres, puis Publier :<pre>${esc(REGLE)}</pre></div>`;
+  }
+  function erreurEcriture(e, zone) {
+    console.error(e);
+    const t = estRefus(e) ? (E.manager ? "Enregistrement refusé : la règle Firestore des températures manque (voir le message en haut de la page)." : "Seul un manager peut faire cette modification.") : "Enregistrement impossible : vérifie le Wi-Fi et réessaie.";
+    if (zone && "textContent" in zone) zone.textContent = t; else toast(t);
+  }
+
+  // ---------- Onglets ----------
+  function onglet(o) {
+    E.onglet = o;
+    document.querySelectorAll(".onglet").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.onglet === o)));
+    document.querySelectorAll("[data-section]").forEach((s) => s.classList.toggle("cache", s.dataset.section !== o));
+    if (o === "historique") chargerHistorique();
+  }
+  document.querySelectorAll(".onglet").forEach((b) => b.addEventListener("click", () => onglet(b.dataset.onglet)));
+
+  // ---------- Connexion et données ----------
+  function demarrer() {
+    db.collection("frigos").onSnapshot((q) => { E.appareils = q.docs.map((d) => Object.assign({ id: d.id }, d.data())); rendreReleve(); rendreAppareils(); }, refus);
+    const depuis = enLocal(new Date(maintenant().getTime() - 14 * 864e5)).slice(0, 10);
+    db.collection("temperatures").where("jour", ">=", depuis).orderBy("jour").onSnapshot((q) => { E.releves = q.docs.map((d) => Object.assign({ id: d.id }, d.data())); rendreReleve(); }, refus);
+    db.collection("parametres").doc("equipe").onSnapshot((d) => {
+      const x = d.exists ? d.data() : {};
+      E.manager = !Array.isArray(x.managers) || x.managers.map((m) => String(m).trim().toLowerCase()).includes(E.moi);
+      rendreAppareils(); rendreHistorique(); rendreReleve();
+    }, () => {});
+    $("h-mois").value = aujourdhui().slice(0, 7);
+  }
+  const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
+  const charger = (src) => new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
+  (async () => {
+    const conf = window.FIREBASE_CONFIG;
+    if (!conf || !conf.projectId) { $("qui").textContent = "Pas de connexion Firebase"; return; }
+    if (!window.firebase) {
+      try { await charger(SDK + "firebase-app-compat.js"); await Promise.all([charger(SDK + "firebase-firestore-compat.js"), charger(SDK + "firebase-auth-compat.js")]); }
+      catch (e) { $("qui").textContent = "Hors ligne"; return; }
+    }
+    FB = window.firebase;
+    const app = FB.apps.length ? FB.app() : FB.initializeApp(conf);
+    db = app.firestore(); const auth = app.auth();
+    try { await db.enablePersistence({ synchronizeTabs: true }); } catch (e) { /* hors ligne indisponible sur ce navigateur */ }
+    let lance = false;
+    auth.onAuthStateChanged((u) => {
+      $("ecran-connexion").classList.toggle("cache", !!u);
+      $("ecran-app").classList.toggle("cache", !u);
+      $("onglets").classList.toggle("cache", !u);
+      $("deconnexion").classList.toggle("cache", !u);
+      $("qui").textContent = u ? u.email || "" : "";
+      E.moi = u ? String(u.email || "").toLowerCase() : "";
+      if (u && !lance) { lance = true; demarrer(); }
+    });
+    $("login-btn").addEventListener("click", async () => {
+      $("login-msg").textContent = "";
+      try { await auth.signInWithEmailAndPassword($("login-email").value.trim().toLowerCase(), $("login-mdp").value); }
+      catch (e) { $("login-msg").textContent = /network/.test(e.code || "") ? "Pas de connexion internet." : "E-mail ou mot de passe incorrect."; }
+    });
+    $("login-mdp").addEventListener("keydown", (e) => { if (e.key === "Enter") $("login-btn").click(); });
+    $("deconnexion").addEventListener("click", () => auth.signOut());
+  })();
+
+  window.JOURNIA_TEMP = { E, horsLimites, lireNombre, limitesTxt, LIMITES };
+})();
+</script>
+</body>
+</html>
