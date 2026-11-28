@@ -180,7 +180,7 @@
     <label class="f">Nom<input class="champ" id="a-nom" placeholder="Frigo cuisine, Congélateur bar…" autocomplete="off"></label>
     <label class="f">Type<select class="champ" id="a-type">
       <option value="frigo">Frigo</option><option value="congelateur">Congélateur</option>
-      <option value="vitrine">Vitrine réfrigérée</option><option value="chambre">Chambre froide</option></select></label>
+      <option value="vitrine">Vitrine réfrigérée</option><option value="chambre">Chambre froide</option><option value="ambiante">Vitrine ambiante (non réfrigérée)</option></select></label>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
       <label class="f">Minimum (°C)<input class="champ" id="a-min" inputmode="text" autocomplete="off"></label>
       <label class="f">Maximum (°C)<input class="champ" id="a-max" inputmode="text" autocomplete="off"></label>
@@ -215,15 +215,15 @@
   const nomRetenu = () => { try { return localStorage.getItem(CLE_NOM) || ""; } catch (e) { return ""; } };
   const retenirNom = (n) => { try { localStorage.setItem(CLE_NOM, n); } catch (e) { /* navigation privée */ } };
   const visa = (r) => r.nom || String(r.par || "").split("@")[0];
-  const TYPES = { frigo: "Frigo", congelateur: "Congélateur", vitrine: "Vitrine réfrigérée", chambre: "Chambre froide" };
+  const TYPES = { frigo: "Frigo", congelateur: "Congélateur", vitrine: "Vitrine réfrigérée", chambre: "Chambre froide", ambiante: "Vitrine ambiante" };
   // Directive vaudoise : froid positif entre 0 et 5 °C, congelé à −18 °C au minimum.
-  const LIMITES = { frigo: [0, 5], vitrine: [0, 5], chambre: [0, 5], congelateur: [-30, -18] };
+  const LIMITES = { frigo: [0, 5], vitrine: [0, 5], chambre: [0, 5], congelateur: [-30, -18], ambiante: [null, null] };
   // Limites incohérentes avec le type d'appareil (ex. congélateur réglé à 0–5 °C ou sans maximum)
-  const limitesDouteuses = (a) => a.type === "congelateur" ? (a.max == null || a.max > -15) : (a.max == null || a.max > 8 || (a.min != null && a.min < -5));
+  const limitesDouteuses = (a) => a.type === "ambiante" ? false : a.type === "congelateur" ? (a.max == null || a.max > -15) : (a.max == null || a.max > 8 || (a.min != null && a.min < -5));
   const AVERT = (a) => a.type === "congelateur" ? "Limites à vérifier : un congélateur doit être à −18 °C ou moins." : "Limites à vérifier : un frigo doit être entre 0 et 5 °C.";
   // Norme cantonale, pour repérer un relevé jugé conforme avec des limites mal réglées
   const NORME = { frigo: { min: 0, max: 5 }, vitrine: { min: 0, max: 5 }, chambre: { min: 0, max: 5 }, congelateur: { min: null, max: -18 } };
-  const horsNorme = (r) => !r.horsLimites && limitesDouteuses(r) && horsLimites(r.valeur, NORME[r.type] || NORME.frigo);
+  const horsNorme = (r) => !r.horsLimites && NORME[r.type] != null && limitesDouteuses(r) && horsLimites(r.valeur, NORME[r.type]);
   const horsLimites = (v, a) => (a.min != null && v < a.min) || (a.max != null && v > a.max);
   const limitesTxt = (a) => a.min != null && a.max != null ? `de ${deg(a.min)} à ${deg(a.max)}` : a.max != null ? `${deg(a.max)} au plus` : a.min != null ? `${deg(a.min)} au moins` : "sans limite";
 
@@ -312,7 +312,7 @@
   $("r-quand").addEventListener("input", majHors);
   document.querySelectorAll("[data-pas]").forEach((b) => b.addEventListener("click", () => {
     const v = lireNombre($("r-valeur").value);
-    const base = v == null || Number.isNaN(v) ? (enCours && enCours.type === "congelateur" ? -18 : 4) : v;
+    const base = v == null || Number.isNaN(v) ? (enCours && enCours.type === "congelateur" ? -18 : enCours && enCours.type === "ambiante" ? 22 : 4) : v;
     $("r-valeur").value = String(Math.round((base + Number(b.dataset.pas)) * 10) / 10).replace(".", ",");
     majHors();
   }));
@@ -419,7 +419,7 @@
     $("a-msg").textContent = "";
     $("d-appareil").showModal();
   }
-  $("a-type").addEventListener("change", () => { if (edite) return; const [mn, mx] = LIMITES[$("a-type").value]; $("a-min").value = String(mn).replace(".", ","); $("a-max").value = String(mx).replace(".", ","); });
+  $("a-type").addEventListener("change", () => { if (edite) return; const [mn, mx] = LIMITES[$("a-type").value]; $("a-min").value = mn == null ? "" : String(mn).replace(".", ","); $("a-max").value = mx == null ? "" : String(mx).replace(".", ","); });
   $("ajouter-app").addEventListener("click", () => ouvrirAppareil(null));
   $("liste-app").addEventListener("click", (ev) => { const b = ev.target.closest("[data-modifier]"); if (b) ouvrirAppareil(E.appareils.find((a) => a.id === b.dataset.modifier)); });
   $("a-annuler").addEventListener("click", () => $("d-appareil").close());
@@ -434,7 +434,7 @@
     if (Number.isNaN(mn) || Number.isNaN(mx)) { $("a-msg").textContent = "Les limites doivent être des nombres."; return; }
     const type = $("a-type").value;
     if (type === "congelateur" && (mx == null || mx > -15)) { $("a-msg").textContent = "Pour un congélateur, le maximum doit être négatif : −18 °C (n’oublie pas le signe moins)."; return; }
-    if (type !== "congelateur" && (mx == null || mx > 8)) { $("a-msg").textContent = "Pour un frigo, le maximum est normalement 5 °C."; return; }
+    if (type !== "congelateur" && type !== "ambiante" && (mx == null || mx > 8)) { $("a-msg").textContent = "Pour un frigo, le maximum est normalement 5 °C."; return; }
     if (mn != null && mx != null && mn >= mx) { $("a-msg").textContent = "Le minimum doit être plus bas que le maximum."; return; }
     if (E.appareils.some((a) => a.nom.toLowerCase() === nom.toLowerCase() && (!edite || a.id !== edite.id))) { $("a-msg").textContent = "Un appareil porte déjà ce nom."; return; }
     const donnees = { nom, type: $("a-type").value, min: mn, max: mx, lieu: $("a-lieu").value.trim() };
