@@ -102,7 +102,18 @@
     #feuille tr { page-break-inside: avoid; }
     #feuille th { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     #feuille .signature { margin-top: 18px; display: flex; gap: 40px; }
-    @page { size: A4; margin: 12mm; }
+    #feuille .grille-mois { font-size: 9.5px; table-layout: fixed; }
+    #feuille .grille-mois th, #feuille .grille-mois td { padding: 3px 4px; border: 1px solid #ccc; }
+    #feuille .grille-mois th { text-transform: none; letter-spacing: 0; font-size: 9.5px; color: #000; line-height: 1.2; }
+    #feuille .grille-mois th small { display: block; font-weight: 400; color: #444; }
+    #feuille .grille-mois td.d { white-space: nowrap; }
+    #feuille .grille-mois .h { color: #555; font-size: 8.5px; }
+    #feuille .grille-mois .v { color: #aaa; }
+    #feuille .grille-mois .nc b { text-decoration: underline; }
+    #feuille .leg { margin-top: 4px; font-size: 9.5px; }
+    #feuille h3 { font-size: 12px; margin: 10px 0 2px; }
+    #feuille .notes { margin: 0; padding-left: 18px; font-size: 10px; }
+    @page { size: A4 landscape; margin: 10mm; }
   }
 </style>
 </head>
@@ -381,16 +392,40 @@
     a.download = `temperatures-${$("h-mois").value || aujourdhui().slice(0, 7)}.csv`;
     document.body.appendChild(a); a.click(); a.remove();
   });
+  // Feuille du mois : une ligne par jour, une colonne par appareil ; chaque case donne la température et l'heure.
+  const ORDRE_TYPE = { frigo: 1, vitrine: 2, chambre: 3, congelateur: 4, ambiante: 5 };
+  const num = (v) => nf.format(v).replace("-", "−");
+  const limCourt = (a) => a.min != null && a.max != null ? `${num(a.min)} à ${num(a.max)}` : a.max != null ? `≤ ${num(a.max)}` : a.min != null ? `≥ ${num(a.min)}` : "sans limite";
+  function feuilleDuMois(l, mois) {
+    const cols = new Map();
+    l.forEach((r) => { const a = E.appareils.find((x) => x.id === r.frigo); cols.set(r.frigo, a ? { id: a.id, nom: a.nom, type: a.type, min: a.min, max: a.max } : { id: r.frigo, nom: r.frigoNom, type: r.type, min: r.min, max: r.max }); });
+    const C = [...cols.values()].sort((a, b) => (ORDRE_TYPE[a.type] || 9) - (ORDRE_TYPE[b.type] || 9) || String(a.nom).localeCompare(String(b.nom), "fr"));
+    const jours = [...new Set(l.map((r) => r.jour))].sort();
+    const notes = [];
+    const cas = (r) => {
+      const mauvais = r.horsLimites || horsNorme(r);
+      let renvoi = "";
+      if (mauvais) { notes.push(r); renvoi = ` <sup>${notes.length}</sup>`; }
+      return `<div class="${mauvais ? "nc" : ""}"><b>${num(r.valeur)}</b> <span class="h">${heure(r.quand)}${r.manuel ? "*" : ""}</span>${renvoi}</div>`;
+    };
+    const lignes = jours.map((j) => {
+      const duJ = l.filter((r) => r.jour === j);
+      const noms = [...new Set(duJ.map(visa))].join(", ");
+      return `<tr><td class="d">${esc(jourLong(j))}</td>${C.map((c) => `<td>${duJ.filter((r) => r.frigo === c.id).map(cas).join("") || "<span class=\"v\">—</span>"}</td>`).join("")}<td>${esc(noms)}</td></tr>`;
+    }).join("");
+    const nbNC = notes.length;
+    return `<h2>Bossa Nova Café — Contrôle des températures, ${esc(mois)}</h2>
+      <p>Place de la Gare 3, 1800 Vevey · Températures en °C, suivies de l’heure du relevé · ${jours.length} jour${jours.length > 1 ? "s" : ""} relevé${jours.length > 1 ? "s" : ""}, ${l.length} relevé${l.length > 1 ? "s" : ""}, ${nbNC ? `<b>${nbNC} non conforme${nbNC > 1 ? "s" : ""}</b>` : "tous conformes"}.</p>
+      <table class="grille-mois"><thead><tr><th>Date</th>${C.map((c) => `<th>${esc(c.nom)}<small>${limCourt(c)}</small></th>`).join("")}<th>Visa</th></tr></thead><tbody>`
+      + (lignes || `<tr><td colspan="${C.length + 2}">Aucun relevé.</td></tr>`) + `</tbody></table>
+      <p class="leg">* saisi après coup, à l’heure indiquée · en gras souligné : hors limites, mesure corrective ci-dessous.</p>`
+      + (notes.length ? `<h3>Mesures correctives</h3><ol class="notes">${notes.map((r) => `<li>${esc(jourLong(r.quand))} ${heure(r.quand)}, ${esc(r.frigoNom)}, ${deg(r.valeur)} : ${esc(r.action || (horsNorme(r) ? "non signalé à la saisie (limites de l’appareil mal réglées)" : "—"))} — ${esc(visa(r))}</li>`).join("")}</ol>` : "")
+      + `<div class="signature"><span>Responsable de l’autocontrôle : ____________________</span><span>Date et signature : ____________________</span></div>`;
+  }
   $("h-imprimer").addEventListener("click", () => {
     const l = lignesHistorique(), m = $("h-mois").value || aujourdhui().slice(0, 7);
     const mois = new Intl.DateTimeFormat("fr-CH", { month: "long", year: "numeric" }).format(new Date(m + "-15T12:00"));
-    $("feuille").innerHTML = `<h2>Bossa Nova Café — Contrôle des températures, ${esc(mois)}</h2>
-      <p>Place de la Gare 3, 1800 Vevey · Limites : froid positif 0 à 5 °C, congelé −18 °C ou moins, sauf indication par appareil.</p>
-      <table><thead><tr><th>Date</th><th>Heure</th><th>Appareil</th><th>Limites</th><th>Temp.</th><th>Conforme</th><th>Mesure corrective</th><th>Visa</th></tr></thead><tbody>`
-      + (l.length ? l.map((r) => `<tr><td>${esc(jourLong(r.quand))}</td><td>${heure(r.quand)}${r.manuel ? " *" : ""}</td><td>${esc(r.frigoNom)}</td><td>${limitesTxt(r)}</td><td><b>${deg(r.valeur)}</b></td><td>${r.horsLimites || horsNorme(r) ? "NON" : "oui"}</td><td>${esc(r.action || "")}</td><td>${esc(visa(r))}</td></tr>`).join("")
-        : `<tr><td colspan="8">Aucun relevé.</td></tr>`)
-      + `</tbody></table><p style="margin-top:6px">* relevé saisi après coup, à l’heure indiquée.</p>
-      <div class="signature"><span>Responsable de l’autocontrôle : ____________________</span><span>Date et signature : ____________________</span></div>`;
+    $("feuille").innerHTML = feuilleDuMois(l, mois);
     window.print();
   });
 
