@@ -457,11 +457,13 @@
     let zone = null, corps = "";
     for (const t of T) {
       if (t.zone !== zone) { zone = t.zone; corps += `<tr class="z"><td colspan="${nbJ + 2}">${esc(zone)}</td></tr>`; }
-      // Tâche de la semaine ou du mois : une fois faite, les autres jours de la période sont grisés (couverts).
-      const faites = new Set(t.frequence === "jour" ? [] : l.filter((f) => f.tache === t.id).map((f) => periode(t.frequence, f.jour)));
+      // Tâche de la semaine ou du mois : une fois faite, les jours suivants de la même période sont grisés (couverts).
+      // Les jours d'avant restent blancs : la tâche n'était pas encore faite.
+      const visas = t.frequence === "jour" ? [] : l.filter((f) => f.tache === t.id);
+      const couvert = (j) => visas.some((f) => f.jour < j && periode(t.frequence, f.jour) === periode(t.frequence, j));
       corps += `<tr><td class="t">${esc(t.nom)}</td><td class="f">${FREQ_COURT[t.frequence] || ""}</td>` + jours.map((j) => {
         const fs = l.filter((f) => f.tache === t.id && f.jour === j);
-        const cl = fs.length ? (we(j) ? "we" : "") : faites.has(periode(t.frequence, j)) ? "couvert" : we(j) ? "we" : "";
+        const cl = fs.length ? (we(j) ? "we" : "") : couvert(j) ? "couvert" : we(j) ? "we" : "";
         return `<td class="${cl}">${fs.map((f) => esc(ini.get(f.nom)) + (f.manuel ? "*" : "")).join(" ")}</td>`;
       }).join("") + `</tr>`;
     }
@@ -470,7 +472,7 @@
     return `<h2>Bossa Nova Café — Plan de nettoyage, ${esc(mois)}${z ? " · " + esc(z) : ""}</h2>
       <p>Place de la Gare 3, 1800 Vevey · Dans chaque case, les initiales de la personne qui a nettoyé · J = chaque jour, S = chaque semaine, M = chaque mois · ${l.length} nettoyage${l.length > 1 ? "s" : ""} visé${l.length > 1 ? "s" : ""}.</p>
       <table class="mois"><thead><tr><th class="t">À nettoyer</th><th class="f"></th>${jours.map((j) => `<th class="${we(j) ? "we" : ""}">${Number(j.slice(8))}</th>`).join("")}</tr></thead><tbody>${corps || `<tr><td colspan="${nbJ + 2}">Aucune tâche.</td></tr>`}</tbody></table>
-      <p class="leg">${legende ? "Visas : " + legende + " · " : ""}* saisi après coup · <span style="display:inline-block;width:14px;height:8px;background:#bdbdbd;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact"></span> tâche de la semaine (S) ou du mois (M) déjà faite pour cette période.</p>`
+      <p class="leg">${legende ? "Visas : " + legende + " · " : ""}* saisi après coup · <span style="display:inline-block;width:14px;height:8px;background:#bdbdbd;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact"></span> tâche de la semaine (S) ou du mois (M) déjà faite plus tôt dans la période.</p>`
       + (remarques.length ? `<p class="leg"><b>Remarques :</b> ${remarques.map((f) => `${esc(jourLong(f.quand))}, ${esc(f.tacheNom)} : ${esc(f.remarque)} (${esc(f.nom)})`).join(" · ")}</p>` : "")
       + signature
       + `<div class="saut"><h2>Plan de nettoyage — produits et doses</h2>${planHtml(E.taches.filter((t) => t.actif !== false && (!z || t.zone === z)))}${signature}</div>`;
