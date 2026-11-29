@@ -115,7 +115,7 @@
 </style>
 </head>
 <body>
-<script src="nav-admin.js" data-page="accueil"></script>
+<script src="nav-admin.js" data-page="accueil" data-attente="1"></script>
 <header>
   <div class="in">
     <div><div class="marque">Bossa Nova Café</div><h1>Administration</h1></div>
@@ -518,6 +518,7 @@
 
     let stopStock = null, stopCaisse = null, stopTemp = null, stopNet = null;
     auth.onAuthStateChanged((u) => {
+      document.documentElement.dataset.pret = "1";
       $("deconnexion").classList.toggle("cache", !u);
       $("connexion").classList.toggle("cache", !!u);
       $("qui").textContent = u ? "Connecté : " + u.email : "";

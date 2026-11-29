@@ -152,7 +152,7 @@
 </style>
 </head>
 <body>
-<script src="nav-admin.js" data-page="caisse"></script>
+<script src="nav-admin.js" data-page="caisse" data-attente="1"></script>
 <header>
   <div class="in">
     <div class="marque">
@@ -667,9 +667,10 @@
       app = window.firebase.apps.length ? window.firebase.app() : window.firebase.initializeApp(conf);
     } catch (e) { $("ecran-connexion").classList.remove("cache"); $("login-msg").innerHTML = `<p class="msg erreur">Impossible de charger le module de connexion. Vérifie internet.</p>`; return; }
     const db = app.firestore(), auth = app.auth();
-    try { await db.enablePersistence({ synchronizeTabs: true }); } catch (e) { /* hors ligne non disponible */ }
+    try { if (!window.NAV_ADM_SANS_MEMOIRE) await Promise.race([db.enablePersistence({ synchronizeTabs: true }), new Promise((ok, ko) => setTimeout(ko, 4000))]); } catch (e) { /* hors ligne non disponible */ }
     let lance = false;
     auth.onAuthStateChanged((u) => {
+      document.documentElement.dataset.pret = "1";
       $("deconnexion").classList.toggle("cache", !u);
       if (u) { E.qui = (u.email || "").toLowerCase(); $("qui").textContent = u.email || ""; if (!lance) { lance = true; demarrer(storeFirestore(db)); } }
       else if (lance) location.reload();

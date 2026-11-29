@@ -117,7 +117,7 @@
 </style>
 </head>
 <body>
-<script src="nav-admin.js" data-page="nettoyage"></script>
+<script src="nav-admin.js" data-page="nettoyage" data-attente="1"></script>
 <header class="tete">
   <div class="in">
     <div><div class="marque">Bossa Nova Café · Autocontrôle</div><h1>Nettoyage</h1></div>
@@ -580,9 +580,10 @@
     FB = window.firebase;
     const app = FB.apps.length ? FB.app() : FB.initializeApp(conf);
     db = app.firestore(); const auth = app.auth();
-    try { await db.enablePersistence({ synchronizeTabs: true }); } catch (e) { /* hors ligne indisponible sur ce navigateur */ }
+    try { if (!window.NAV_ADM_SANS_MEMOIRE) await Promise.race([db.enablePersistence({ synchronizeTabs: true }), new Promise((ok, ko) => setTimeout(ko, 4000))]); } catch (e) { /* hors ligne indisponible sur ce navigateur */ }
     let lance = false;
     auth.onAuthStateChanged((u) => {
+      document.documentElement.dataset.pret = "1";
       $("ecran-connexion").classList.toggle("cache", !!u);
       $("ecran-app").classList.toggle("cache", !u);
       $("onglets").classList.toggle("cache", !u);

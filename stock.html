@@ -137,7 +137,7 @@
 </style>
 </head>
 <body>
-<script src="nav-admin.js" data-page="stock"></script>
+<script src="nav-admin.js" data-page="stock" data-attente="1"></script>
 <header class="collant">
   <div class="in">
     <div class="marque">
@@ -536,7 +536,7 @@
       await Promise.all([chargerScript(SDK + "firebase-firestore-compat.js"), chargerScript(SDK + "firebase-auth-compat.js")]);
       const app = window.firebase.apps.length ? window.firebase.app() : window.firebase.initializeApp(conf);
       fb = { db: app.firestore(), auth: app.auth() };
-      try { await fb.db.enablePersistence({ synchronizeTabs: true }); } catch (e) { /* mode hors ligne non disponible sur ce navigateur */ }
+      try { if (!window.NAV_ADM_SANS_MEMOIRE) await Promise.race([fb.db.enablePersistence({ synchronizeTabs: true }), new Promise((ok, ko) => setTimeout(ko, 4000))]); } catch (e) { /* mode hors ligne non disponible sur ce navigateur */ }
     } catch (e) {
       $("ecran-connexion").classList.remove("cache");
       $("login-msg").innerHTML = `<p class="msg erreur">Impossible de charger le module de connexion. Vérifie internet, ou ouvre la page dans Chrome ou Safari.</p>`;
@@ -544,6 +544,7 @@
     }
     let lance = false;
     fb.auth.onAuthStateChanged((u) => {
+      document.documentElement.dataset.pret = "1";
       $("deconnexion").classList.toggle("cache", !u);
       if (u) { E.qui = u.email || ""; if (!lance) { lance = true; demarrer(storeFirestore(fb)); } }
       else if (lance) location.reload();
