@@ -70,6 +70,7 @@
   .info { min-width: 0; display: grid; gap: 2px; text-align: left; background: none; border: 0; padding: 4px 0; }
   .nom { font-weight: 500; overflow-wrap: anywhere; }
   .sous { font-size: 12px; color: var(--gris); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .maj-info { opacity: .7; font-style: italic; }
   .etat { font-size: 11px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; border-radius: 4px; padding: 1px 6px; }
   .etat.ok { color: var(--ok); background: var(--ok-fond); }
   .etat.bas { color: var(--bas); background: var(--bas-fond); }
@@ -369,6 +370,7 @@
     const sous = [`<span class="etat ${e}">${NOM_ETAT[e]}</span>`];
     if (a.min != null) sous.push(`<span>seuil ${nf.format(a.min)}</span>`);
     if (a.supplier) sous.push(`<span>${esc(a.supplier)}</span>`);
+    if (a.majLe) { const d = new Date(a.majLe), qui = a.majPar ? String(a.majPar).split("@")[0] : ""; sous.push(`<span class="maj-info">↻ ${d.toLocaleDateString("fr-CH",{day:"2-digit",month:"2-digit"})} ${d.toLocaleTimeString("fr-CH",{hour:"2-digit",minute:"2-digit"})}${qui ? " · "+esc(qui) : ""}</span>`); }
     const droite = q == null
       ? `<button class="compter-btn" data-act="fiche" data-id="${a.id}" data-focus="qte">Compter</button>`
       : `<div class="compteur"><button data-act="moins" data-id="${a.id}" aria-label="Retirer 1 : ${esc(a.name)}" ${q <= 0 ? "disabled" : ""}>−</button><div class="qte${E.attente.has(a.id) ? " attente" : ""}"><strong>${nf.format(q)}</strong><small>${esc(a.unit || "")}</small></div><button data-act="plus" data-id="${a.id}" aria-label="Ajouter 1 : ${esc(a.name)}">+</button></div>`;
