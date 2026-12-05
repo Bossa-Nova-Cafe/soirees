@@ -467,9 +467,10 @@
   }
   $("annuler").addEventListener("click", () => fiche.close());
   $("suspendre").addEventListener("click", async () => {
-    const a = E.edition; if (!a) return;
+    const a = E.articles.get(E.edition); if (!a) return;
     const nouv = !a.suspendu;
-    await enFile(a.id, async () => { try { await store.modifier(a.id, { suspendu: nouv, majLe: Date.now(), majPar: E.qui }); toast(a.name + (nouv ? " suspendu." : " réactivé.")); $("fiche").close(); } catch (e) { erreurEcriture(e); } });
+    $("fiche").close();
+    await enFile(a.id, async () => { try { await store.modifier(a.id, { suspendu: nouv, majLe: Date.now(), majPar: E.qui }); toast(a.name + (nouv ? " suspendu." : " réactivé.")); } catch (e) { erreurEcriture(e); } });
   });
   $("supprimer").addEventListener("click", async () => {
     const b = $("supprimer");
