@@ -71,6 +71,8 @@
   .nom { font-weight: 500; overflow-wrap: anywhere; }
   .sous { font-size: 12px; color: var(--gris); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .maj-info { opacity: .7; font-style: italic; }
+  .etat.suspendu { color: #666; background: #e0e0e0; }
+  .ligne.suspendu-ligne { opacity: .45; }
   .etat { font-size: 11px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; border-radius: 4px; padding: 1px 6px; }
   .etat.ok { color: var(--ok); background: var(--ok-fond); }
   .etat.bas { color: var(--bas); background: var(--bas-fond); }
@@ -207,6 +209,7 @@
     <label class="f">Stock idéal (après livraison)<input class="champ" id="f-ideal" inputmode="decimal" placeholder="—" autocomplete="off"></label>
     <p class="aide">Changer le stock compté enregistre un inventaire dans le journal.</p>
     <div class="actions">
+      <button type="button" class="btn" id="suspendre">Suspendre</button>
       <button type="button" class="btn danger" id="supprimer">Supprimer</button>
       <div class="droite">
         <button type="button" class="btn discret" id="annuler">Annuler</button>
@@ -293,7 +296,7 @@
   // ---------- Petits outils ----------
   const qteVue = (a) => { const p = E.attente.get(a.id); return a.qty == null ? null : Math.max(0, arrondi(a.qty + (p ? p.delta : 0))); };
   function etat(a) { const q = qteVue(a); if (q == null) return "compter"; if (q <= 0) return "rupture"; if (a.min != null && q <= a.min) return "bas"; return "ok"; }
-  const NOM_ETAT = { ok: "OK", bas: "Bas", rupture: "Rupture", compter: "À compter" };
+  const NOM_ETAT = { ok: "OK", bas: "Bas", rupture: "Rupture", compter: "À compter", suspendu: "Suspendu" };
   const aCommander = (a) => { const e = etat(a); return e === "rupture" || e === "bas"; };
   const fmt = (q, u) => (q == null ? "—" : nf.format(q) + (u ? " " + u : ""));
   function categories() { const autres = [...new Set([...E.articles.values()].map((a) => a.cat).filter((c) => c && !CATS.includes(c)))].sort(); return CATS.concat(autres); }
@@ -340,18 +343,19 @@
   // ---------- Affichage ----------
   function rendre() {
     const arts = [...E.articles.values()];
-    const n = { tout: arts.length, commande: arts.filter(aCommander).length, compter: arts.filter((a) => etat(a) === "compter").length };
+    const actifs = arts.filter((a) => !a.suspendu);
+    const n = { tout: actifs.length, commande: actifs.filter(aCommander).length, compter: actifs.filter((a) => etat(a) === "compter").length, suspendu: arts.filter((a) => a.suspendu).length };
     $("nbCommande").textContent = n.commande; $("nbCommande").classList.toggle("cache", !n.commande);
     $("ajouter").classList.toggle("cache", !(E.charge && E.onglet === "stock"));
 
-    $("filtres").innerHTML = [["tout", "Tout", n.tout], ["commande", "À commander", n.commande], ["compter", "À compter", n.compter]]
+    $("filtres").innerHTML = [["tout", "Tout", n.tout], ["commande", "À commander", n.commande], ["compter", "À compter", n.compter], ...(n.suspendu ? [["suspendu", "Suspendus", n.suspendu]] : [])]
       .map(([k, l, c]) => `<button class="puce" data-filtre="${k}" aria-pressed="${E.filtre === k}">${l} <b>${c}</b></button>`).join("");
     const cats = categories(), sel = $("categorie");
     sel.innerHTML = `<option value="tout">Toutes les catégories</option>` + cats.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
     sel.value = cats.includes(E.cat) ? E.cat : "tout";
 
     const q = E.q.trim().toLowerCase();
-    const vus = arts.filter((a) => (E.filtre !== "commande" || aCommander(a)) && (E.filtre !== "compter" || etat(a) === "compter")
+    const vus = arts.filter((a) => (E.filtre === "suspendu" ? a.suspendu : !a.suspendu) && (E.filtre !== "commande" || aCommander(a)) && (E.filtre !== "compter" || etat(a) === "compter")
       && (E.cat === "tout" || a.cat === E.cat) && (!q || `${a.name} ${a.supplier || ""}`.toLowerCase().includes(q)));
     let h = "";
     if (!E.charge) h = `<div class="liste"><div class="vide">Chargement du stock…</div></div>`;
@@ -378,7 +382,7 @@
   }
   const aPrevoir = (a) => (a.par != null ? Math.max(0, arrondi(a.par - qteVue(a))) : null);
   function rendreCommande(arts) {
-    const it = arts.filter(aCommander);
+    const it = arts.filter((a) => !a.suspendu && aCommander(a));
     if (!it.length) { $("listeCommande").innerHTML = `<div class="liste"><div class="vide">${E.charge ? "Rien à commander : tous les articles comptés sont au-dessus de leur seuil." : "Chargement…"}</div></div>`; return; }
     const par = new Map();
     it.forEach((a) => { const k = a.supplier || "Fournisseur non renseigné"; if (!par.has(k)) par.set(k, []); par.get(k).push(a); });
@@ -456,11 +460,17 @@
     $("f-seuil").value = a && a.min != null ? String(a.min).replace(".", ",") : "";
     $("f-ideal").value = a && a.par != null ? String(a.par).replace(".", ",") : "";
     const s = $("supprimer"); s.classList.toggle("cache", !a); s.classList.remove("arme"); s.textContent = "Supprimer";
+    const sp = $("suspendre"); sp.classList.toggle("cache", !a); sp.textContent = a && a.suspendu ? "✓ Réactiver" : "Suspendre"; sp.classList.toggle("discret", !!(a && a.suspendu));
     fiche.showModal();
     const cible = focus === "qte" ? $("f-qte") : a ? null : $("f-nom");
     if (cible) setTimeout(() => cible.focus(), 40);
   }
   $("annuler").addEventListener("click", () => fiche.close());
+  $("suspendre").addEventListener("click", async () => {
+    const a = E.edition; if (!a) return;
+    const nouv = !a.suspendu;
+    await enFile(a.id, async () => { try { await store.modifier(a.id, { suspendu: nouv, majLe: Date.now(), majPar: E.qui }); toast(a.name + (nouv ? " suspendu." : " réactivé.")); $("fiche").close(); } catch (e) { erreurEcriture(e); } });
+  });
   $("supprimer").addEventListener("click", async () => {
     const b = $("supprimer");
     if (!b.classList.contains("arme")) { b.classList.add("arme"); b.textContent = "Confirmer la suppression"; return; }
