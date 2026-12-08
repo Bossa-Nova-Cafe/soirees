@@ -129,6 +129,23 @@
   .actions { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
   .actions .droite { display: flex; gap: 8px; margin-left: auto; }
 
+  .alerte-wa { display: grid; gap: 8px; }
+  .alerte-wa .liste-al { margin: 0; padding-left: 18px; }
+  .alerte-wa .boutons { display: flex; gap: 8px; flex-wrap: wrap; }
+  a.btn { text-decoration: none; display: inline-block; }
+  .btn.wa { background: #1f8a4c; border-color: #1f8a4c; color: #fff; }
+  details.reglages { background: var(--blanc); border: 1px solid var(--bord); border-radius: 14px; padding: 12px 14px; }
+  details.reglages summary { cursor: pointer; font-weight: 600; color: var(--vert); }
+  details.reglages[open] summary { margin-bottom: 10px; }
+  .reglages ol { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
+  .reglages ol a { color: var(--vert); font-weight: 600; }
+  .dest { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--bord); font-size: 14px; }
+  .dest:first-child { border-top: 0; }
+  .dest small { color: var(--gris); display: block; }
+  .dest .boutons { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .ajout-dest { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; margin-top: 10px; }
+  .btn.petit { padding: 6px 12px; font-size: 12.5px; }
+  @media (max-width: 640px) { .ajout-dest { grid-template-columns: 1fr; } }
   .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(86px + env(safe-area-inset-bottom)); background: var(--texte); color: var(--creme); padding: 10px 16px; border-radius: 9px; font-size: 14px; z-index: 20; max-width: calc(100vw - 32px); }
   @media (max-width: 480px) {
     .deux { grid-template-columns: 1fr; }
@@ -181,6 +198,24 @@
     </section>
 
     <section data-section="commande" class="cache">
+      <details class="reglages" id="reglages-wa" style="margin-bottom:14px">
+        <summary>Alertes WhatsApp quand un article atteint son seuil</summary>
+        <p style="margin:0 0 8px;font-size:14px;color:var(--gris)">Dès qu’un article passe à son seuil d’alerte ou en rupture, chaque personne ci-dessous reçoit un message WhatsApp automatique, et la tablette propose de prévenir le groupe Commandes.</p>
+        <p style="margin:0 0 6px;font-size:14px;font-weight:600">Pour recevoir les alertes, chaque personne fait ceci une fois, sur son téléphone :</p>
+        <ol>
+          <li>Ouvre <a href="https://www.callmebot.com/?p=4333" target="_blank" rel="noopener">la page WhatsApp de CallMeBot</a> et enregistre dans tes contacts le numéro du bot indiqué en haut de la page.</li>
+          <li>Envoie-lui sur WhatsApp ce message : <b>I allow callmebot to send me messages</b></li>
+          <li>Le bot répond avec ta clé (« APIKEY »). Ajoute ensuite ton nom, ton numéro et cette clé ci-dessous, puis touche « Tester ».</li>
+        </ol>
+        <div id="destinataires"></div>
+        <form class="ajout-dest" id="ajout-dest" novalidate>
+          <input class="champ" id="d-nom" placeholder="Prénom" autocomplete="off" aria-label="Prénom">
+          <input class="champ" id="d-tel" type="tel" placeholder="+41 79 123 45 67" autocomplete="off" aria-label="Numéro WhatsApp">
+          <input class="champ" id="d-cle" placeholder="Clé CallMeBot" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="numeric" aria-label="Clé CallMeBot">
+          <button class="btn principal" type="submit">Ajouter</button>
+        </form>
+        <p class="aide" style="margin-top:8px">Le message part de l’appareil qui fait passer l’article sous son seuil (en général la tablette), au moment où le stock est modifié. CallMeBot est un service gratuit : un message peut mettre une ou deux minutes à arriver.</p>
+      </details>
       <p class="msg info">Articles au seuil ou en dessous, par fournisseur. La quantité proposée ramène au <b>stock idéal</b> indiqué sur la fiche de l’article.</p>
       <div class="groupes" id="listeCommande" style="margin-top:14px"></div>
     </section>
@@ -247,7 +282,7 @@
   const lireNombre = (v) => { const t = String(v).trim().replace(",", "."); if (t === "") return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? arrondi(n) : NaN; };
   const slug = (s) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-  const E = { articles: new Map(), mouvements: [], charge: false, qui: "", onglet: "stock", filtre: "tout", cat: "tout", q: "", attente: new Map(), edition: null };
+  const E = { articles: new Map(), mouvements: [], charge: false, qui: "", onglet: "stock", filtre: "tout", cat: "tout", q: "", attente: new Map(), edition: null, alertes: { destinataires: [] }, enAlerte: new Map() };
   let store = null;
 
   // ---------- Stockage : Firestore en ligne, navigateur en local ----------
@@ -273,7 +308,9 @@
       async supprimer(id) { delete st.articles[id]; sauver(); },
       async noter(m) { st.mouvements.push(Object.assign({ id: nid() }, m)); sauver(); },
       async importer(liste) { liste.forEach((x) => { st.articles[x.id] = x.d; }); sauver(); },
-      async nettoyer(limite) { const n = st.mouvements.length; st.mouvements = st.mouvements.filter((m) => m.at >= limite); if (st.mouvements.length !== n) sauver(); }
+      async nettoyer(limite) { const n = st.mouvements.length; st.mouvements = st.mouvements.filter((m) => m.at >= limite); if (st.mouvements.length !== n) sauver(); },
+      surAlertes(f) { setTimeout(() => f(st.alertes || null), 0); this._fa = f; },
+      async ecrireAlertes(d) { st.alertes = d; sauver(); if (this._fa) this._fa(d); }
     };
   }
   function storeFirestore(fb) {
@@ -289,7 +326,10 @@
       async supprimer(id) { await A.doc(id).delete(); },
       async noter(m) { await M.add(m); },
       async importer(liste) { for (let i = 0; i < liste.length; i += 8) { const b = db.batch(); liste.slice(i, i + 8).forEach((x) => b.set(A.doc(x.id), x.d)); await b.commit(); } },
-      async nettoyer(limite) { const s = await M.where("at", "<", limite).limit(200).get(); if (s.empty) return; const b = db.batch(); s.docs.forEach((d) => b.delete(d.ref)); await b.commit(); }
+      async nettoyer(limite) { const s = await M.where("at", "<", limite).limit(200).get(); if (s.empty) return; const b = db.batch(); s.docs.forEach((d) => b.delete(d.ref)); await b.commit(); },
+      // Réglages des alertes WhatsApp : document sans champ « at », donc ignoré par le journal et le nettoyage
+      surAlertes(f) { M.doc("_alertes").onSnapshot((d) => f(d.exists ? d.data() : null), () => f(null)); },
+      async ecrireAlertes(d) { await M.doc("_alertes").set(d); }
     };
   }
 
@@ -315,6 +355,78 @@
   function enFile(cle, fn) { const p = (chaines.get(cle) || Promise.resolve()).then(fn, fn); chaines.set(cle, p.catch(() => {})); return p; }
   async function noter(a, delta, qty, type) { try { await store.noter({ pid: a.id || "", nom: a.name, unite: a.unit || "", delta, qty, type, at: Date.now(), par: E.qui }); } catch (e) { /* le journal n'est pas bloquant */ } }
 
+  // ---------- Alertes WhatsApp ----------
+  // Un message part quand un article franchit son seuil (ou tombe à zéro) à la suite d'une modification faite sur CET appareil :
+  // c'est donc toujours un seul appareil qui prévient, celui qui a fait le changement.
+  const telPropre = (t) => String(t || "").replace(/[^\d+]/g, "").replace(/^00/, "+");
+  function franchissement(a, avant, apres) {
+    if (apres == null) return null;
+    if (apres <= 0 && (avant == null || avant > 0)) return "rupture";
+    if (a.min != null && apres <= a.min && (avant == null || avant > a.min)) return "bas";
+    return null;
+  }
+  function texteAlerte(a, type, qte) {
+    const besoin = a.par != null ? Math.max(0, arrondi(a.par - qte)) : null;
+    return [type === "rupture" ? "🔴 RUPTURE — " + a.name : "⚠️ Stock bas — " + a.name,
+      "Reste : " + fmt(qte, a.unit) + (a.min != null ? " (seuil " + nf.format(a.min) + ")" : ""),
+      besoin != null ? "À commander : " + fmt(besoin, a.unit) : "",
+      a.supplier ? "Fournisseur : " + a.supplier : "",
+      "Bossa Nova · " + new Date().toLocaleString("fr-CH", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })].filter(Boolean).join("\n");
+  }
+  const fileWa = new Map();
+  function envoyerWa(d, texte) {
+    // CallMeBot : un message à la fois par personne, espacés de quelques secondes
+    const cle = d.tel; const prec = fileWa.get(cle) || Promise.resolve();
+    const p = prec.then(async () => {
+      const u = "https://api.callmebot.com/whatsapp.php?" + new URLSearchParams({ phone: telPropre(d.tel), text: texte, apikey: String(d.cle).trim() }).toString();
+      try { await fetch(u, { mode: "no-cors", cache: "no-store" }); } catch (e) { /* hors ligne : rien à faire */ }
+      await new Promise((ok) => setTimeout(ok, 4000));
+    });
+    fileWa.set(cle, p.catch(() => {})); return p;
+  }
+  function alerter(a, avant, apres) {
+    const type = franchissement(a, avant, apres); if (!type) return;
+    const texte = texteAlerte(a, type, apres);
+    (E.alertes.destinataires || []).filter((d) => d.tel && d.cle && d.actif !== false).forEach((d) => envoyerWa(d, texte));
+    E.enAlerte.set(a.id, { nom: a.name, texte });
+    rendreBandeau();
+  }
+  function rendreBandeau() {
+    let el = $("bandeau-wa");
+    if (!E.enAlerte.size) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement("div"); el.id = "bandeau-wa"; el.className = "msg avert alerte-wa"; $("messages").prepend(el); }
+    const txt = [...E.enAlerte.values()].map((x) => x.texte).join("\n\n");
+    const nb = (E.alertes.destinataires || []).filter((d) => d.tel && d.cle && d.actif !== false).length;
+    el.innerHTML = `<b>${E.enAlerte.size > 1 ? E.enAlerte.size + " articles ont atteint leur seuil" : "Un article a atteint son seuil"}</b>
+      <ul class="liste-al">${[...E.enAlerte.values()].map((x) => `<li>${esc(x.nom)}</li>`).join("")}</ul>
+      <span style="font-size:13px">${nb ? `Alerte WhatsApp envoyée à ${nb} personne${nb > 1 ? "s" : ""}.` : "Aucune personne n’est inscrite aux alertes automatiques (onglet Commande)."}</span>
+      <div class="boutons"><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">Prévenir le groupe Commandes</a><button type="button" class="btn discret" id="bandeau-ok">Fermer</button></div>`;
+    $("bandeau-ok").onclick = () => { E.enAlerte.clear(); rendreBandeau(); };
+  }
+  function rendreDestinataires() {
+    const l = E.alertes.destinataires || [];
+    $("destinataires").innerHTML = l.length ? l.map((d, i) => `<div class="dest"><div>${esc(d.nom || "Sans nom")}<small>${esc(d.tel)} · clé ${esc(String(d.cle).slice(0, 2))}•••</small></div><div class="boutons"><button class="btn petit" type="button" data-tester="${i}">Tester</button><button class="btn petit danger" type="button" data-retirer-dest="${i}">Retirer</button></div></div>`).join("")
+      : `<p class="aide" style="margin:0">Personne n’est encore inscrit.</p>`;
+  }
+  async function enregistrerAlertes(l, ok) {
+    try { await store.ecrireAlertes({ destinataires: l, majLe: Date.now(), majPar: E.qui }); E.alertes = { destinataires: l }; rendreDestinataires(); toast(ok); }
+    catch (e) { erreurEcriture(e); }
+  }
+  $("ajout-dest").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const nom = $("d-nom").value.trim(), tel = telPropre($("d-tel").value), cle = $("d-cle").value.trim();
+    if (!/^\+\d{8,15}$/.test(tel)) { toast("Indique le numéro avec l’indicatif, par exemple +41 79 123 45 67."); $("d-tel").focus(); return; }
+    if (!/^[A-Za-z0-9]{4,}$/.test(cle)) { toast("Colle la clé envoyée par le bot CallMeBot."); $("d-cle").focus(); return; }
+    const l = (E.alertes.destinataires || []).filter((d) => telPropre(d.tel) !== tel).concat([{ nom, tel, cle }]);
+    $("d-nom").value = $("d-tel").value = $("d-cle").value = "";
+    enregistrerAlertes(l, (nom || tel) + " recevra les alertes. Touche « Tester » pour vérifier.");
+  });
+  $("destinataires").addEventListener("click", (e) => {
+    const t = e.target, l = (E.alertes.destinataires || []).slice();
+    if (t.dataset.tester !== undefined) { const d = l[+t.dataset.tester]; envoyerWa(d, "✅ Test Bossa Nova : les alertes de stock arriveront ici."); toast("Message de test envoyé à " + (d.nom || d.tel) + ". Il peut mettre une minute à arriver."); }
+    if (t.dataset.retirerDest !== undefined) { const d = l.splice(+t.dataset.retirerDest, 1)[0]; enregistrerAlertes(l, (d.nom || d.tel) + " ne recevra plus les alertes."); }
+  });
+
   // ---------- − / + : on regroupe les appuis rapides en une seule écriture ----------
   function appui(id, d) {
     const a = E.articles.get(id); if (!a || a.qty == null) return;
@@ -335,6 +447,7 @@
         await store.ajuster(id, p.delta, { majLe: Date.now(), majPar: E.qui });
         E.attente.delete(id);
         noter(a, p.delta, apres, p.delta > 0 ? "entree" : "sortie");
+        if (!a.suspendu) alerter(a, a.qty, apres);
       } catch (e) { E.attente.delete(id); erreurEcriture(e); }
       rendre();
     });
@@ -387,7 +500,7 @@
     const par = new Map();
     it.forEach((a) => { const k = a.supplier || "Fournisseur non renseigné"; if (!par.has(k)) par.set(k, []); par.get(k).push(a); });
     $("listeCommande").innerHTML = [...par.keys()].sort((x, y) => x.localeCompare(y, "fr")).map((k) =>
-      `<div class="liste commande"><div class="tete"><h2>${esc(k)}</h2><button class="btn" data-copier="${esc(k)}">Copier la commande</button></div>${
+      `<div class="liste commande"><div class="tete"><h2>${esc(k)}</h2><span style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(texteCommande(k))}">Envoyer au groupe</a><button class="btn" data-copier="${esc(k)}">Copier la commande</button></span></div>${
         par.get(k).sort((x, y) => x.name.localeCompare(y.name, "fr")).map((a) => { const n = aPrevoir(a); return `<div class="art"><div><div>${esc(a.name)}</div><span class="sous">en stock ${fmt(qteVue(a), a.unit)} · seuil ${a.min != null ? nf.format(a.min) : "—"}</span></div><div class="besoin${n == null ? " flou" : ""}">${n == null ? "stock idéal à définir" : fmt(n, a.unit)}</div></div>`; }).join("")
       }</div>`).join("");
   }
@@ -497,6 +610,7 @@
       try {
         await store.modifier(id, Object.assign({}, corps, { qty }));
         if (qty !== a.qty && qty != null) noter(Object.assign({ id }, corps), arrondi(qty - (a.qty || 0)), qty, "inventaire");
+        if (!a.suspendu && qty != null) alerter(Object.assign({ id }, a, corps), a.qty, qty);
         toast("Fiche enregistrée.");
       } catch (err) { erreurEcriture(err); }
     });
@@ -523,6 +637,7 @@
       rendre();
     });
     store.surMouvements((m) => { E.mouvements = m; if (E.onglet === "journal") rendreJournal(); }, () => {});
+    store.surAlertes((d) => { E.alertes = d && Array.isArray(d.destinataires) ? d : { destinataires: [] }; rendreDestinataires(); });
     if (store.local) message("Mode local : le stock reste dans ce navigateur, pour tester. En ligne, il est partagé entre la tablette, ton téléphone et le Mac.", "info", 9000);
   }
 

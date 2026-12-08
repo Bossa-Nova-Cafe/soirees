@@ -147,3 +147,11 @@ Les appareils de l'équipe ne sont pas comptés : chaque page d'administration (
 ## Statistiques
 
 `statistiques.html` (barre de navigation → Statistiques) présente les visites des pages clients de façon simple : chiffres clés, visites par jour, pages, provenance, heures, jours de la semaine, appareils et pays, sur 7 jours, 30 jours ou 3 mois. Les données viennent de l'API GoatCounter, avec une clé en lecture seule (« Read statistics ») enregistrée une fois par un manager sur la page (document Firestore `parametres/goatcounter`, lisible par l'équipe, modifiable par les managers).
+
+## Alertes WhatsApp du stock
+
+Onglet **Commande** de `stock.html` → « Alertes WhatsApp quand un article atteint son seuil ». Chaque personne qui veut être prévenue active une fois CallMeBot sur son téléphone (message « I allow callmebot to send me messages » au bot), puis ajoute ici son prénom, son numéro et sa clé.
+
+Quand un article passe à son seuil d'alerte ou tombe à zéro, l'appareil qui a fait la modification envoie un message WhatsApp à chaque personne inscrite, et affiche un bandeau « Prévenir le groupe Commandes » qui ouvre WhatsApp avec le message prêt. Dans l'onglet Commande, « Envoyer au groupe » fait de même avec la commande d'un fournisseur.
+
+Les réglages sont dans le document `stock-mouvements/_alertes` (sans champ `at`, il n'apparaît ni dans le journal ni dans le nettoyage) : aucune règle Firestore à ajouter.
