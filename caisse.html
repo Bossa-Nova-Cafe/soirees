@@ -246,9 +246,9 @@
     const bourse = r2(billets + monnaie);
     const achats = r2((d.achats || []).reduce((s, a) => s + (Number(a.montant) || 0), 0));
     const gains = r2(Number(d.gainsLoterie) || 0);
-    const theorique = r2((d.fond || 0) + (d.ventesEspeces || 0) - achats - gains - (d.pourboiresLsp || 0));
+    const theorique = r2((d.fond || 0) + (d.ventesEspeces || 0) + (d.pourboiresCash || 0) - achats - gains);
     const ecart = r2(bourse - theorique);
-    const verser = r2(bourse - (d.fond || 0));
+    const verser = r2(bourse - (d.fond || 0) - (d.pourboiresRemis || 0));
     const pourboires = r2((d.pourboiresCash || 0) + (d.pourboiresLsp || 0));
     const ecartPourboires = r2(pourboires - (d.pourboiresRemis || 0));
     const manquants = (d.achats || []).filter((a) => (Number(a.montant) || 0) > 0 && !a.recu).length;
@@ -433,7 +433,7 @@
             <label class="f">Fond de caisse<input class="champ num" value="${fmt(d.fond)} CHF" disabled aria-label="Fond de caisse"><span class="aide" style="font-weight:400">fixe, reçu en début de service</span></label>
           </div></div>
 
-          <div class="carte"><h2>Comptage de la bourse</h2>
+          <div class="carte"><h2>Comptage de la bourse <small>avant de sortir les pourboires</small></h2>
             <div class="champs">${montant("billetsTotal", "Billets", "total des billets comptés")}${montant("monnaie", "Monnaie (machine)", "total affiché par la machine")}</div>
             <div class="sous-total"><span>Bourse comptée</span><span class="num" id="tBourse"></span></div>
           </div>
@@ -456,9 +456,9 @@
           </div></div>
 
           <div class="carte"><h2>Pourboires</h2><div class="champs">
-            ${montant("pourboiresCash", "Pourboires cash")}
-            ${montant("pourboiresLsp", "Pourboires Lightspeed", "pourboires carte, payés en espèces depuis la caisse")}
-            ${montant("pourboiresRemis", "Pourboires remis")}
+            ${montant("pourboiresCash", "Pourboires cash", "laissés par les clients, déjà dans la bourse")}
+            ${montant("pourboiresLsp", "Pourboires Lightspeed", "pourboires carte, encaissés par le café")}
+            ${montant("pourboiresRemis", "Pourboires remis", "sortis de la bourse après le comptage")}
           </div></div>
 
           <div class="carte"><h2>Écart et observation</h2><div class="champs">
@@ -493,12 +493,13 @@
     $("resultat").innerHTML = `
       <div class="ligne-res"><span>Fond de caisse</span><b>${fmt(d.fond)}</b></div>
       <div class="ligne-res"><span>+ Ventes espèces</span><b>${fmt(d.ventesEspeces)}</b></div>
+      <div class="ligne-res"><span>+ Pourboires cash</span><b>${fmt(d.pourboiresCash)}</b></div>
       <div class="ligne-res"><span>− Achats</span><b>${fmt(c.achats)}</b></div>
       ${c.gains ? `<div class="ligne-res"><span>− Gains loterie payés</span><b>${fmt(c.gains)}</b></div>` : ""}
-      <div class="ligne-res"><span>− Pourboires Lightspeed</span><b>${fmt(d.pourboiresLsp)}</b></div>
       <div class="ligne-res"><span>= Caisse théorique</span><b>${fmt(c.theorique)}</b></div>
       <div class="ligne-res"><span>Bourse comptée</span><b>${fmt(c.bourse)}</b></div>
       <div class="etat-ecart ${c.ecart === 0 ? "ok" : "alerte"}" style="margin:8px 0">${c.ecart === 0 ? "Caisse juste" : "Écart de caisse : " + fmtS(c.ecart) + " CHF"}</div>
+      <div class="ligne-res"><span>− Pourboires remis</span><b>${fmt(d.pourboiresRemis)}</b></div>
       <div class="ligne-res gros"><span>À verser au bureau</span><b>${fmt(c.verser)}</b></div>
       <div class="ligne-res"><span>Pourboires (cash + Lightspeed)</span><b>${fmt(c.pourboires)}</b></div>
       <div class="ligne-res"><span>Écart pourboires</span><b class="${c.ecartPourboires ? "neg" : ""}">${fmtS(c.ecartPourboires)}</b></div>`;
@@ -628,9 +629,9 @@
     const l = (a, b, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td>${esc(a)}</td><td>${esc(b)}</td></tr>`;
     $("ticket").innerHTML = `<h3>BOSSA NOVA CAFÉ</h3><p>Place de la Gare 3, Vevey<br>Fermeture de caisse</p><table>
       ${l("Date", dateFr(d.date))}${l("Serveur", d.serveur)}${l("Service", d.service)}${l("Statut", STATUT[d.statut])}
-      ${l("Fond de caisse", fmt(d.fond), "sep")}${l("Ventes espèces", fmt(d.ventesEspeces))}${l("Achats", "− " + fmt(c.achats))}${c.gains ? l("Gains loterie payés", "− " + fmt(c.gains)) : ""}${l("Pourboires Lightspeed", "− " + fmt(d.pourboiresLsp))}${l("Caisse théorique", fmt(c.theorique))}
+      ${l("Fond de caisse", fmt(d.fond), "sep")}${l("Ventes espèces", fmt(d.ventesEspeces))}${l("Pourboires cash", "+ " + fmt(d.pourboiresCash))}${l("Achats", "− " + fmt(c.achats))}${c.gains ? l("Gains loterie payés", "− " + fmt(c.gains)) : ""}${l("Caisse théorique", fmt(c.theorique))}
       ${l("Billets", fmt(c.billets), "sep")}${l("Monnaie", fmt(c.monnaie))}${l("Bourse comptée", fmt(c.bourse))}${l("Écart de caisse", fmtS(c.ecart))}${d.motif ? l("Motif", d.motif) : ""}
-      ${l("À verser au bureau", fmt(c.verser), "sep")}
+      ${l("Pourboires remis", "− " + fmt(d.pourboiresRemis), "sep")}${l("À verser au bureau", fmt(c.verser))}
       ${l("Pourboires cash", fmt(d.pourboiresCash), "sep")}${l("Pourboires Lightspeed", fmt(d.pourboiresLsp))}${l("Pourboires remis", fmt(d.pourboiresRemis))}${l("Écart pourboires", fmtS(c.ecartPourboires))}
       ${(d.achats || []).map((a, i) => l((i ? "" : "Achats : ") + (a.commerce || "?") + (a.recu ? "" : " (ticket manquant)"), fmt(a.montant), i ? "" : "sep")).join("")}
       ${d.observation ? l("Observation", d.observation, "sep") : ""}${d.observationManager ? l("Manager", d.observationManager, d.observation ? "" : "sep") : ""}

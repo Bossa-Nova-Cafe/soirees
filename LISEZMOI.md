@@ -136,7 +136,9 @@ Gains loterie payés : les billets gagnants (Tribolo et billets à gratter) pay�
 
 3. **Historique** : les fermetures du mois, avec totaux, et l'export CSV pour la comptabilité (s'ouvre dans Excel).
 
-Calculs : caisse théorique = fond + ventes espèces − achats − gains loterie payés − pourboires Lightspeed ; écart = bourse comptée − caisse théorique ; à verser au bureau = bourse − fond ; écart pourboires = cash + Lightspeed − remis.
+Calculs : caisse théorique = fond + ventes espèces + pourboires cash − achats − gains loterie payés ; écart = bourse comptée − caisse théorique ; à verser au bureau = bourse − fond − pourboires remis ; écart pourboires = cash + Lightspeed − remis.
+
+La bourse se compte toujours avant que la serveuse sorte ses pourboires. Les pourboires cash sont donc déjà dedans : ils s'ajoutent à la caisse théorique. Les pourboires Lightspeed sont encaissés par le café sur les paiements carte ; ils ne se soustraient pas de la théorique, ils font partie du total que la serveuse emporte. Les pourboires remis sortent de la bourse après le comptage, d'où leur déduction du montant à verser au bureau.
 
 Les managers se choisissent dans l'accueil, section Équipe (bouton « Manager »). Seuls les managers clôturent les fermetures et modifient l'équipe.
 
