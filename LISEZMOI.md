@@ -132,9 +132,11 @@ Les règles Firestore complètes sont dans `firestore.rules` du dépôt `bossa-n
 1. **Ma fermeture** (le serveur) : date, prénom, service ou livraison, fond de caisse ; total des billets et total de la monnaie donné par la machine à compter ; ventes espèces du rapport Lightspeed ; achats payés depuis la caisse (ticket reçu ou non) ; pourboires cash, Lightspeed et remis ; motif si la caisse n'est pas juste. Tout s'enregistre au fur et à mesure. « Valider ma fermeture » l'envoie au manager.
 2. **À valider** (le manager) : coche les tickets reçus, choisit le suivi, écrit l'observation manager (obligatoire en cas d'écart de caisse ou de pourboires, ou de ticket manquant), puis « Clôturer ». Une fermeture clôturée est verrouillée. « Renvoyer au serveur » remet une fermeture à valider en saisie.
 4. **Corriger une fermeture clôturée** : bouton « Corriger (manager) ». On modifie les champs, on indique la raison, et un manager saisit son e-mail et son mot de passe au moment d'enregistrer (la tablette reste connectée avec son propre compte). Chaque correction s'inscrit au **journal** de la fermeture : date, manager, raison et détail des changements (avant → après). L'historique marque les fermetures « corrigées » et liste les corrections du mois. Les règles Firestore refusent toute modification d'une fermeture clôturée qui ne vient pas d'un manager ou qui n'ajoute pas cette entrée au journal.
+Gains loterie payés : les billets gagnants (Tribolo et billets à gratter) payés au client depuis la bourse. Les billets se vendent uniquement au distributeur automatique, dont les recettes vont sur le compte UBS séparé : la caisse ne fait que payer, jamais encaisser. Ce n'est pas une charge mais une avance remboursée par la Loterie Romande, d'où sa ligne et sa colonne à part. Les gains payés n'entrent pas dans le calcul des pourboires.
+
 3. **Historique** : les fermetures du mois, avec totaux, et l'export CSV pour la comptabilité (s'ouvre dans Excel).
 
-Calculs : caisse théorique = fond + ventes espèces − achats − pourboires Lightspeed ; écart = bourse comptée − caisse théorique ; à verser au bureau = bourse − fond ; écart pourboires = cash + Lightspeed − remis.
+Calculs : caisse théorique = fond + ventes espèces − achats − gains loterie payés − pourboires Lightspeed ; écart = bourse comptée − caisse théorique ; à verser au bureau = bourse − fond ; écart pourboires = cash + Lightspeed − remis.
 
 Les managers se choisissent dans l'accueil, section Équipe (bouton « Manager »). Seuls les managers clôturent les fermetures et modifient l'équipe.
 

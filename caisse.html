@@ -245,18 +245,19 @@
     const monnaie = d.monnaie != null ? Number(d.monnaie) || 0 : PIECES.reduce((s, x) => s + x * (d.pieces?.[cleDen(x)] || 0), 0);
     const bourse = r2(billets + monnaie);
     const achats = r2((d.achats || []).reduce((s, a) => s + (Number(a.montant) || 0), 0));
-    const theorique = r2((d.fond || 0) + (d.ventesEspeces || 0) - achats - (d.pourboiresLsp || 0));
+    const gains = r2(Number(d.gainsLoterie) || 0);
+    const theorique = r2((d.fond || 0) + (d.ventesEspeces || 0) - achats - gains - (d.pourboiresLsp || 0));
     const ecart = r2(bourse - theorique);
     const verser = r2(bourse - (d.fond || 0));
     const pourboires = r2((d.pourboiresCash || 0) + (d.pourboiresLsp || 0));
     const ecartPourboires = r2(pourboires - (d.pourboiresRemis || 0));
     const manquants = (d.achats || []).filter((a) => (Number(a.montant) || 0) > 0 && !a.recu).length;
-    return { billets: r2(billets), monnaie: r2(monnaie), bourse, achats, theorique, ecart, verser, pourboires, ecartPourboires, manquants };
+    return { billets: r2(billets), monnaie: r2(monnaie), bourse, achats, gains, theorique, ecart, verser, pourboires, ecartPourboires, manquants };
   }
   function nouvelle() {
     return {
       date: aujourdhui(), service: memo.get("service", "Service"), serveur: "",
-      fond: FOND, billetsTotal: 0, monnaie: 0, ventesEspeces: 0, achats: [],
+      fond: FOND, billetsTotal: 0, monnaie: 0, ventesEspeces: 0, achats: [], gainsLoterie: 0,
       pourboiresCash: 0, pourboiresLsp: 0, pourboiresRemis: 0, motif: "", observation: "",
       suivi: "", observationManager: "", statut: "brouillon", journal: [],
       creeLe: Date.now(), creePar: E.qui, majLe: Date.now(), majPar: E.qui
@@ -271,6 +272,7 @@
       ["billets", "Billets", (d, c) => fmt(c.billets)], ["monnaie", "Monnaie", (d, c) => fmt(c.monnaie)], ["ventes", "Ventes espèces", (d) => fmt(d.ventesEspeces)],
       ["pc", "Pourboires cash", (d) => fmt(d.pourboiresCash)], ["pl", "Pourboires Lightspeed", (d) => fmt(d.pourboiresLsp)], ["pr", "Pourboires remis", (d) => fmt(d.pourboiresRemis)],
       ["achats", "Achats", (d, c) => fmt(c.achats) + " (" + (d.achats || []).filter((a) => a.commerce || a.montant).length + " ticket(s), " + c.manquants + " manquant(s))"],
+      ["gl", "Gains loterie payés", (d, c) => fmt(c.gains)],
       ["motif", "Motif", (d) => d.motif], ["obs", "Observation serveur", (d) => d.observation], ["suivi", "Suivi manager", (d) => d.suivi], ["om", "Observation manager", (d) => d.observationManager]];
     CH.forEach(([, label, f]) => { const x = txt(f(av, ca)), y = txt(f(ap, cb)); if (x !== y) out.push(`${label} : ${x} → ${y}`); });
     const det = (d) => JSON.stringify((d.achats || []).filter((a) => a.commerce || a.montant).map((a) => [a.commerce || "", r2(a.montant), !!a.recu]));
@@ -359,11 +361,11 @@
     const m = $("mois").value;
     const l = toutes.filter((f) => (f.date || "").startsWith(m));
     if (!l.length) { $("historique").innerHTML = `<div class="liste"><div class="vide">${E.charge ? "Aucune fermeture ce mois-ci." : "Chargement…"}</div></div>`; return; }
-    const t = { ventes: 0, bourse: 0, achats: 0, ecart: 0, verser: 0, pourb: 0 };
-    const lignes = l.map((f) => { const c = calc(f); t.ventes += f.ventesEspeces || 0; t.bourse += c.bourse; t.achats += c.achats; t.ecart += c.ecart; t.verser += c.verser; t.pourb += c.pourboires;
-      return `<tr data-ouvrir="${f.id}"><td>${esc(dateFr(f.date))}</td><td>${esc(f.serveur || "")}</td><td><span class="statut ${f.statut}">${STATUT[f.statut] || ""}</span>${corrections(f).length ? '<span class="corrigee">corrigée</span>' : ""}</td><td>${fmt(f.ventesEspeces)}</td><td>${fmt(c.achats)}</td><td>${fmt(c.bourse)}</td><td class="${c.ecart < 0 ? "neg" : c.ecart > 0 ? "pos" : ""}">${fmtS(c.ecart)}</td><td>${fmt(c.verser)}</td><td>${fmt(c.pourboires)}</td></tr>`; }).join("");
-    $("historique").innerHTML = `<div class="liste tableau"><table><thead><tr><th>Date</th><th>Serveur</th><th>Statut</th><th>Ventes esp.</th><th>Achats</th><th>Bourse</th><th>Écart</th><th>À verser</th><th>Pourboires</th></tr></thead><tbody>${lignes}</tbody>
-      <tfoot><tr><td colspan="3">${l.length} fermeture(s)</td><td>${fmt(t.ventes)}</td><td>${fmt(t.achats)}</td><td>${fmt(t.bourse)}</td><td class="${t.ecart < 0 ? "neg" : t.ecart > 0 ? "pos" : ""}">${fmtS(t.ecart)}</td><td>${fmt(t.verser)}</td><td>${fmt(t.pourb)}</td></tr></tfoot></table></div>`;
+    const t = { ventes: 0, bourse: 0, achats: 0, gains: 0, ecart: 0, verser: 0, pourb: 0 };
+    const lignes = l.map((f) => { const c = calc(f); t.ventes += f.ventesEspeces || 0; t.bourse += c.bourse; t.achats += c.achats; t.gains += c.gains; t.ecart += c.ecart; t.verser += c.verser; t.pourb += c.pourboires;
+      return `<tr data-ouvrir="${f.id}"><td>${esc(dateFr(f.date))}</td><td>${esc(f.serveur || "")}</td><td><span class="statut ${f.statut}">${STATUT[f.statut] || ""}</span>${corrections(f).length ? '<span class="corrigee">corrigée</span>' : ""}</td><td>${fmt(f.ventesEspeces)}</td><td>${fmt(c.achats)}</td><td>${fmt(c.gains)}</td><td>${fmt(c.bourse)}</td><td class="${c.ecart < 0 ? "neg" : c.ecart > 0 ? "pos" : ""}">${fmtS(c.ecart)}</td><td>${fmt(c.verser)}</td><td>${fmt(c.pourboires)}</td></tr>`; }).join("");
+    $("historique").innerHTML = `<div class="liste tableau"><table><thead><tr><th>Date</th><th>Serveur</th><th>Statut</th><th>Ventes esp.</th><th>Achats</th><th>Gains lot.</th><th>Bourse</th><th>Écart</th><th>À verser</th><th>Pourboires</th></tr></thead><tbody>${lignes}</tbody>
+      <tfoot><tr><td colspan="3">${l.length} fermeture(s)</td><td>${fmt(t.ventes)}</td><td>${fmt(t.achats)}</td><td>${fmt(t.gains)}</td><td>${fmt(t.bourse)}</td><td class="${t.ecart < 0 ? "neg" : t.ecart > 0 ? "pos" : ""}">${fmtS(t.ecart)}</td><td>${fmt(t.verser)}</td><td>${fmt(t.pourb)}</td></tr></tfoot></table></div>`;
     const corr = l.flatMap((f) => corrections(f).map((e) => ({ f, e }))).sort((a, b) => b.e.le - a.e.le);
     if (corr.length) $("historique").innerHTML += `<div class="carte" style="margin-top:16px"><h2>Corrections après clôture <small>${corr.length}</small></h2><div class="journal">${corr.map(({ f, e }) => `<div class="entree corr"><b>${esc(dateFr(f.date))} · ${esc(f.serveur || "")}</b> <span class="q">corrigée le ${esc(dateHeure(e.le))} par ${esc(e.par)}</span><div>Raison : ${esc(e.raison || "")}</div><ul>${(e.changements || []).map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>`).join("")}</div></div>`;
   }
@@ -371,10 +373,10 @@
   $("export").addEventListener("click", () => {
     const m = $("mois").value; const l = [...E.fermetures.values()].filter((f) => (f.date || "").startsWith(m)).sort((a, b) => a.date.localeCompare(b.date));
     if (!l.length) { toast("Aucune fermeture ce mois-ci."); return; }
-    const col = ["Date", "Service", "Serveur", "Statut", "Fond de caisse", "Billets", "Monnaie", "Total bourse", "Ventes espèces", "Achats", "Caisse théorique", "Écart de caisse", "Motif", "À verser au bureau", "Pourboires cash", "Pourboires Lightspeed", "Pourboires remis", "Écart pourboires", "Justificatifs manquants", "Observation serveur", "Suivi manager", "Observation manager", "Validé par"];
+    const col = ["Date", "Service", "Serveur", "Statut", "Fond de caisse", "Billets", "Monnaie", "Total bourse", "Ventes espèces", "Achats", "Gains loterie payés", "Caisse théorique", "Écart de caisse", "Motif", "À verser au bureau", "Pourboires cash", "Pourboires Lightspeed", "Pourboires remis", "Écart pourboires", "Justificatifs manquants", "Observation serveur", "Suivi manager", "Observation manager", "Validé par"];
     const num = (n) => r2(n).toFixed(2);
     const q = (s) => '"' + String(s ?? "").replace(/"/g, '""') + '"';
-    const lignes = l.map((f) => { const c = calc(f); return [f.date, f.service, f.serveur, STATUT[f.statut], num(f.fond), num(c.billets), num(c.monnaie), num(c.bourse), num(f.ventesEspeces), num(c.achats), num(c.theorique), num(c.ecart), f.motif, num(c.verser), num(f.pourboiresCash), num(f.pourboiresLsp), num(f.pourboiresRemis), num(c.ecartPourboires), c.manquants, f.observation, f.suivi, f.observationManager, f.validePar || ""].map(q).join(";"); });
+    const lignes = l.map((f) => { const c = calc(f); return [f.date, f.service, f.serveur, STATUT[f.statut], num(f.fond), num(c.billets), num(c.monnaie), num(c.bourse), num(f.ventesEspeces), num(c.achats), num(c.gains), num(c.theorique), num(c.ecart), f.motif, num(c.verser), num(f.pourboiresCash), num(f.pourboiresLsp), num(f.pourboiresRemis), num(c.ecartPourboires), c.manquants, f.observation, f.suivi, f.observationManager, f.validePar || ""].map(q).join(";"); });
     const blob = new Blob(["﻿" + [col.map(q).join(";")].concat(lignes).join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `caisse-bossa-nova-${m}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   });
@@ -449,6 +451,10 @@
             ${serveurEdite ? `<button class="btn discret" type="button" id="ajoutAchat" style="margin-top:10px">+ Ajouter un achat</button>` : ""}
           </div>
 
+          <div class="carte"><h2>Gains loterie payés <small>billets gagnants</small></h2><div class="champs">
+            ${montant("gainsLoterie", "Total payé au client", "billets gagnants payés depuis la bourse ; joins les billets à la fermeture")}
+          </div></div>
+
           <div class="carte"><h2>Pourboires</h2><div class="champs">
             ${montant("pourboiresCash", "Pourboires cash")}
             ${montant("pourboiresLsp", "Pourboires Lightspeed", "pourboires carte, payés en espèces depuis la caisse")}
@@ -488,6 +494,7 @@
       <div class="ligne-res"><span>Fond de caisse</span><b>${fmt(d.fond)}</b></div>
       <div class="ligne-res"><span>+ Ventes espèces</span><b>${fmt(d.ventesEspeces)}</b></div>
       <div class="ligne-res"><span>− Achats</span><b>${fmt(c.achats)}</b></div>
+      ${c.gains ? `<div class="ligne-res"><span>− Gains loterie payés</span><b>${fmt(c.gains)}</b></div>` : ""}
       <div class="ligne-res"><span>− Pourboires Lightspeed</span><b>${fmt(d.pourboiresLsp)}</b></div>
       <div class="ligne-res"><span>= Caisse théorique</span><b>${fmt(c.theorique)}</b></div>
       <div class="ligne-res"><span>Bourse comptée</span><b>${fmt(c.bourse)}</b></div>
@@ -522,7 +529,7 @@
         const v = t.value.replace(/(^|[\s-])(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
         if (v !== t.value) { const p = t.selectionStart; t.value = v; try { t.setSelectionRange(p, p); } catch (er) { /* champ sans curseur */ } }
       }
-      if (["fond", "billetsTotal", "monnaie", "ventesEspeces", "pourboiresCash", "pourboiresLsp", "pourboiresRemis"].includes(k)) d[k] = lire(t.value); else d[k] = t.value;
+      if (["fond", "billetsTotal", "monnaie", "ventesEspeces", "gainsLoterie", "pourboiresCash", "pourboiresLsp", "pourboiresRemis"].includes(k)) d[k] = lire(t.value); else d[k] = t.value;
       if (k === "service") memo.set("service", t.value);
     } else return;
     majResultat(); programmer();
@@ -621,7 +628,7 @@
     const l = (a, b, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td>${esc(a)}</td><td>${esc(b)}</td></tr>`;
     $("ticket").innerHTML = `<h3>BOSSA NOVA CAFÉ</h3><p>Place de la Gare 3, Vevey<br>Fermeture de caisse</p><table>
       ${l("Date", dateFr(d.date))}${l("Serveur", d.serveur)}${l("Service", d.service)}${l("Statut", STATUT[d.statut])}
-      ${l("Fond de caisse", fmt(d.fond), "sep")}${l("Ventes espèces", fmt(d.ventesEspeces))}${l("Achats", "− " + fmt(c.achats))}${l("Pourboires Lightspeed", "− " + fmt(d.pourboiresLsp))}${l("Caisse théorique", fmt(c.theorique))}
+      ${l("Fond de caisse", fmt(d.fond), "sep")}${l("Ventes espèces", fmt(d.ventesEspeces))}${l("Achats", "− " + fmt(c.achats))}${c.gains ? l("Gains loterie payés", "− " + fmt(c.gains)) : ""}${l("Pourboires Lightspeed", "− " + fmt(d.pourboiresLsp))}${l("Caisse théorique", fmt(c.theorique))}
       ${l("Billets", fmt(c.billets), "sep")}${l("Monnaie", fmt(c.monnaie))}${l("Bourse comptée", fmt(c.bourse))}${l("Écart de caisse", fmtS(c.ecart))}${d.motif ? l("Motif", d.motif) : ""}
       ${l("À verser au bureau", fmt(c.verser), "sep")}
       ${l("Pourboires cash", fmt(d.pourboiresCash), "sep")}${l("Pourboires Lightspeed", fmt(d.pourboiresLsp))}${l("Pourboires remis", fmt(d.pourboiresRemis))}${l("Écart pourboires", fmtS(c.ecartPourboires))}
